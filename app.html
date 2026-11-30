@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synapse — анализ Telegram-чата</title>
+<script src="theme.js"></script>
+<style>
+:root{
+  --bg:#0e1116;--panel:#161b22;--panel2:#1d232c;--line:#2a3140;--fg:#e8ebf0;
+  --mut:#96a0b0;--acc:#7aa2ff;--acc2:#f0b429;--ok:#4ade80;--bad:#f87171;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:40px 20px 60px}
+header h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+header p{color:var(--mut);margin:0 0 28px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+label{display:block;color:var(--mut);font-size:13px;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:240px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--fg);border-radius:12px;padding:14px 16px;font:16px/1.2 inherit;outline:none}
+input[type=text]:focus{border-color:rgba(122,162,255,.55);box-shadow:0 0 0 3px rgba(122,162,255,.12)}
+button{background:var(--acc);color:#0b1020;border:0;border-radius:12px;padding:14px 22px;
+  font:600 16px/1 inherit;cursor:pointer}
+button:hover{filter:brightness(1.06)}
+button[disabled]{opacity:.55;cursor:default}
+.hint{color:var(--mut);font-size:13px;margin-top:10px}
+.progress{margin-top:18px;display:none}
+.progress.on{display:block}
+.bar{height:6px;background:var(--panel2);border-radius:6px;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;width:30%;background:var(--acc);border-radius:6px;
+  animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+.log{background:#0b0e13;border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+  font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#aeb7c6;
+  max-height:240px;overflow:auto;white-space:pre-wrap}
+.err{display:none;margin-top:16px;border-left:3px solid var(--bad);background:var(--panel);
+  padding:12px 14px;border-radius:0 10px 10px 0;color:#ffd7d7}
+.err.on{display:block}
+h2{font-size:18px;margin:34px 0 12px}
+.history{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:100%}
+@media(max-width:640px){.history{grid-template-columns:minmax(0,1fr)}.wrap{padding-top:24px}}
+.hitem{min-width:0;display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;padding:14px 16px;color:var(--fg)}
+.hitem:hover{border-color:rgba(122,162,255,.45);background:var(--panel2)}
+.hitem b{display:block;font-size:15px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hitem span{color:var(--mut);font-size:12.5px}
+.toplink{color:var(--acc);text-decoration:none;font-size:13.5px;white-space:nowrap}
+.toplink:hover{text-decoration:underline}
+.empty{color:var(--mut);font-size:13.5px}
+footer{color:var(--mut);font-size:12.5px;margin-top:40px}
+html[data-theme="light"]{
+  --bg:#f4f7fb;--panel:#ffffff;--panel2:#eef3f9;--line:#d8e2ee;--fg:#151a23;
+  --mut:#5d6879;--acc:#2f5bd7;--acc2:#946200;--ok:#15803d;--bad:#b91c1c;
+}
+html[data-theme="light"] body{background:var(--bg)}
+html[data-theme="light"] .log{background:#f1f5fa;color:#455265}
+html[data-theme="light"] .err{color:#8a1c1c;background:#fff5f5}
+html[data-theme="light"] button:not(.theme-btn){color:#fff}
+html[data-theme="light"] .hitem:hover{border-color:rgba(47,91,215,.4)}
+.stat{display:inline-block;color:var(--fg);font-weight:600}
+</style>
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="wrap">
+  <header>
+    <div class="sitebar">
+      <h1><a class="brand" href="/" aria-label="Synapse — на главную">
+        <img class="brand-logo" src="logo.png" alt="" aria-hidden="true">
+        <span class="brand-name">Synapse</span>
+      </a></h1>
+      <nav class="head-menu">
+        <a href="/">Главная</a>
+        <a href="/app" aria-current="page">Приложение</a>
+        <a href="/portraits">Портреты</a>
+        <a href="/cabinet">Кабинет</a>
+      </nav>
+      <button class="theme-btn" id="themeBtn" type="button" aria-label="Переключить тему"></button>
+    </div>
+    <p>Введите @канал или чат — соберу переписку вашего сообщества и построю панель анализа.
+      Если для 5 профилей данных мало, сбор автоматически продолжится вглубь.</p>
+  </header>
+
+  <div class="card">
+    <label for="chat">Название чата в Telegram</label>
+    <div class="row">
+      <input id="chat" type="text" placeholder="@OpenUkraineLiveChat" autocomplete="off" spellcheck="false">
+      <button class="btn primary" id="go" type="button">Старт</button>
+    </div>
+    <div class="hint">Формат: <code>@channel</code>, <code>t.me/channel</code> или ссылка.
+      Если не хватает на 5 профилей по 200 сообщений и 5000 слов, сбор продолжается вглубь.</div>
+    <div class="hint">Перед сбором подключите Telegram по QR-коду в
+      <a class="toplink" href="/cabinet">личном кабинете</a>.</div>
+
+    <div class="progress" id="progress">
+      <div class="bar"><i></i></div>
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="err" id="err"></div>
+  </div>
+
+  <h2>Собранные чаты</h2>
+  <div class="history" id="history"><div class="empty">Пока ничего не собрано.</div></div>
+  <p class="hint">Сводные портреты по всем чатам — <a class="toplink" href="/portraits">открыть панель
+    портретов →</a>: профили, оси, пометки и ссылки на чаты и Telegram.</p>
+
+  <footer>Synapse — локальное приложение: ваши данные лежат в персональной папке
+  <code>workspaces/&lt;ваш аккаунт&gt;/</code>, панель чата — <code>panel.html</code>,
+  сводная панель портретов — <code>portraits_panel.html</code>.
+  В Telegram уходят только запросы на чтение выбранного чата.</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let timer = null, started = 0;
+
+function log(lines) {
+  const el = $('#log');
+  el.textContent = lines.join('\n');
+  el.scrollTop = el.scrollHeight;
+}
+
+async function loadHistory() {
+  try {
+    const r = await fetch('/api/chats');
+    const d = await r.json();
+    const box = $('#history');
+    if (!d.chats || !d.chats.length) {
+      box.innerHTML = '<div class="empty">Пока ничего не собрано.</div>';
+      return;
+    }
+    box.innerHTML = d.chats.map(c =>
+      `<a class="hitem" href="/panel?chat=${encodeURIComponent(c.name)}">
+         <b>${esc(c.title)}</b>
+         <span>${esc(c.chat)} · ${Number(c.count).toLocaleString('ru-RU')} сообщ. · ${esc(c.updated)}</span>
+       </a>`).join('');
+  } catch (e) { /* тихо */ }
+}
+
+async function poll(id) {
+  const r = await fetch('/api/status?id=' + encodeURIComponent(id));
+  if (!r.ok) throw new Error('job');
+  const j = await r.json();
+  log(j.log || []);
+  if (j.state === 'running') {
+    const sec = Math.round((Date.now() / 1000) - started);
+    $('#log').textContent += `\n⏱ ${sec} c`;
+    return;
+  }
+  clearInterval(timer);
+  if (j.state === 'done') {
+    location.href = '/panel?chat=' + encodeURIComponent(j.name);
+  } else {
+    showError(j.error || 'Неизвестная ошибка');
+  }
+}
+
+function showError(text) {
+  const e = $('#err');
+  e.textContent = text;
+  e.classList.add('on');
+  $('#go').disabled = false;
+  $('#progress').classList.remove('on');
+}
+
+async function start() {
+  const chat = $('#chat').value.trim();
+  if (!chat) { showError('Введите название чата'); return; }
+  $('#err').classList.remove('on');
+  $('#go').disabled = true;
+  $('#progress').classList.add('on');
+  log(['Отправляю запрос…']);
+  started = Date.now() / 1000;
+  try {
+    const r = await fetch('/api/collect', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({chat})
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    timer = setInterval(() => poll(d.id).catch(e => {
+      clearInterval(timer); showError('Сервер недоступен: ' + e.message);
+    }), 1200);
+    poll(d.id);
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+$('#go').addEventListener('click', start);
+$('#chat').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+loadHistory();
+</script>
+</body>
+</html>

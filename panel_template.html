@@ -1,0 +1,1845 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synapse — панель анализа чата</title>
+<script src="theme.js"></script>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--panel2:#1d232c;--line:#2a3140;--fg:#e8ebf0;
+--mut:#96a0b0;--acc:#7aa2ff;--acc2:#f0b429;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--chart:#7aa2ff}
+html[data-theme="light"]{--bg:#f7f8fa;--panel:#fff;--panel2:#eef1f6;--line:#dde2ea;
+--fg:#161a22;--mut:#5b6472;--acc:#2f5bd7;--acc2:#b57d00;--chart:#2f5bd7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);overflow-x:hidden;
+font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header.top{padding-top:18px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:19px;margin:0 0 12px}
+h3{font-size:17px;margin:0}
+.sub{color:var(--mut);margin:0}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:22px 0 6px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .v{font-size:21px;font-weight:650;letter-spacing:-.01em}
+.kpi .l{color:var(--mut);font-size:12px;margin-top:2px}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:18px 0 20px;
+border-bottom:1px solid var(--line);padding-bottom:10px}
+nav.tabs button{background:transparent;border:1px solid transparent;color:var(--mut);
+padding:7px 12px;border-radius:9px;cursor:pointer;font:inherit}
+nav.tabs button:hover{color:var(--fg);background:var(--panel)}
+nav.tabs button.on{background:var(--panel2);color:var(--fg);border-color:var(--line)}
+section.tab{display:none;padding-bottom:40px}
+section.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid>*,.grid3>*,.cards>*,.card,section.tab{min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.grid,.grid3{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}
+  table{font-size:13px} th,td{padding:6px 6px}}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,1fr)}h1{font-size:24px}}
+.muted{color:var(--mut)}
+.small{font-size:13px}
+.big{font-size:17px}
+ul.clean{margin:8px 0 0;padding-left:18px}
+ul.clean li{margin:5px 0}
+.callout{border-left:3px solid var(--acc);background:var(--panel);padding:12px 14px;
+border-radius:0 10px 10px 0;margin:0 0 14px}
+.callout.warn{border-color:var(--warn)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--panel2);
+border:1px solid var(--line);color:var(--mut);font-size:12px;margin:0 6px 6px 0}
+.chip b{color:var(--fg);font-weight:600}
+svg{display:block;width:100%;max-width:100%;height:auto;overflow:visible}
+.axis{fill:var(--mut);font-size:11px}
+.bar{fill:var(--chart)}
+.bar.hot{fill:var(--acc2)}
+.vgrid{stroke:var(--line);stroke-width:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:600;cursor:pointer;user-select:none;font-size:12px;
+text-transform:uppercase;letter-spacing:.03em}
+th:hover{color:var(--fg)}
+td.num,th.num{text-align:right}
+tbody tr:hover{background:var(--panel2)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+input[type=search]{background:var(--panel);border:1px solid var(--line);color:var(--fg);
+border-radius:9px;padding:8px 12px;font:inherit;min-width:230px}
+.btn{background:var(--panel);border:1px solid var(--line);color:var(--fg);border-radius:9px;
+padding:7px 12px;cursor:pointer;font:inherit}
+.btn:hover{background:var(--panel2)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.cards{grid-template-columns:1fr}}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;content-visibility:auto;contain-intrinsic-size:900px}
+.pcard header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:2px}
+.pcard h3{font-size:18px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.metrics div{background:var(--panel2);border-radius:9px;padding:7px 9px}
+.metrics .v{font-weight:650}
+.metrics .l{color:var(--mut);font-size:11px}
+.b5{display:grid;gap:6px;margin:6px 0 10px}
+.b5 .row{display:grid;grid-template-columns:124px 1fr 28px;gap:8px;align-items:center;font-size:12.5px}
+.b5 .track{display:block;height:7px;background:var(--panel2);border-radius:6px;overflow:hidden}
+.b5 .fill{display:block;height:7px;background:var(--chart);border-radius:6px}
+.quote{background:var(--panel2);border-radius:10px;padding:9px 11px;margin:8px 0;font-size:13.5px}
+.quote span{color:var(--mut);font-size:11.5px;display:block;margin-top:4px}
+.howto ul{margin:6px 0 0;padding-left:17px;font-size:13.5px}
+.howto li{margin:4px 0}
+.howto .howtext{margin:6px 0 0;font-size:13.5px;line-height:1.55}
+.beliefs{background:var(--panel2);border-radius:10px;padding:10px 12px;margin:8px 0;
+font-size:13.5px;line-height:1.55}
+.beliefs p{margin:4px 0 0}
+.always-block{margin-top:12px;font-size:13px}
+.always-block b{font-size:13.5px}
+details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:6px}
+.spark{height:26px;margin-top:8px}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;
+background:rgba(122,162,255,.12);color:var(--acc);border:1px solid rgba(122,162,255,.25)}
+.note{font-size:12.5px;color:var(--mut)}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:12.5px;padding-top:18px;padding-bottom:40px;margin-top:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin-top:8px}
+html.embedded,html.embedded body{background:transparent}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.octname{font-size:12.5px;color:var(--mut);text-align:center;margin-top:-2px}
+.chatbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.chatbar label{color:var(--mut);font-size:13px}
+select{background:var(--panel);border:1px solid var(--line);color:var(--fg);border-radius:9px;
+padding:8px 12px;font:inherit;max-width:100%}
+select:focus{outline:2px solid rgba(122,162,255,.35);outline-offset:1px}
+.track{display:block;height:8px;background:var(--panel2);border-radius:6px;overflow:hidden}
+.fill{display:block;height:8px;background:var(--chart);border-radius:6px}
+.semcol{background:var(--panel2);border-radius:12px;padding:12px 14px}
+.semcol h3{font-size:14px;margin:0 0 8px}
+.plink{color:var(--acc);text-decoration:none;border-bottom:1px dashed rgba(122,162,255,.45)}
+.plink:hover{color:var(--acc2);border-color:var(--acc2)}
+.portrait{background:var(--panel2);border-radius:10px;padding:10px 12px;font-size:13.5px;
+margin:8px 0;line-height:1.55}
+.portrait b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;
+color:var(--mut);margin-bottom:3px}
+.tg-public{font-size:12.5px;color:var(--mut);margin:4px 0 0;line-height:1.5}
+.tg-public a{color:var(--acc);text-decoration:none;border-bottom:1px dashed rgba(122,162,255,.45)}
+.detail-btn{margin:2px 0 8px;font-size:12.5px;padding:6px 11px}
+.profile-modal{width:min(940px,calc(100vw - 28px));max-height:88vh;padding:0;border:1px solid var(--line);
+border-radius:14px;background:var(--panel);color:var(--fg);box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.profile-modal::backdrop{background:rgba(6,9,14,.72)}
+.profile-modal .modal-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;
+align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.profile-modal .modal-body{padding:14px 16px 22px;overflow:auto}
+.profile-modal .modal-close{border:1px solid var(--line);background:var(--panel2);color:var(--fg);
+border-radius:8px;width:30px;height:30px;font-size:18px;line-height:1;cursor:pointer}
+.hours{margin-top:10px;font-size:13.5px}
+.insight .ival{font-size:26px;font-weight:650;letter-spacing:-.01em;margin:2px 0 4px}
+.insight p{margin:0;color:var(--mut);font-size:13px;line-height:1.5}
+.insight h3{font-size:13px;color:var(--mut);font-weight:600;text-transform:uppercase;
+letter-spacing:.03em}
+.badge.new{background:rgba(240,180,41,.14);color:var(--acc2);border-color:rgba(240,180,41,.35)}
+.badge.bot{background:rgba(248,113,113,.13);color:#fca5a5;border-color:rgba(248,113,113,.35)}
+html[data-theme="light"] .badge.bot{background:rgba(185,28,28,.07);color:#b91c1c;
+border-color:rgba(185,28,28,.22)}
+.badge.cl{border-color:rgba(122,162,255,.32)}
+.cluster-tip{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--panel2);
+border:1px solid var(--line)}
+.cluster-tip b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;
+letter-spacing:.05em;margin-bottom:4px}
+.cluster-tip .ctext{font-size:13px;line-height:1.5}
+.cluster-tip .axes{display:block;margin-top:6px;font-size:11.5px;color:var(--mut)}
+.clusters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.callout.warn .clusters{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.cl-item{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+.cl-item b{display:block;font-size:13.5px;margin-bottom:3px;color:var(--acc)}
+.cl-item span{display:block;color:var(--mut);font-size:12.5px;line-height:1.45}
+@media(max-width:720px){.clusters,.callout.warn .clusters{grid-template-columns:1fr}
+  .callout.warn .cl-item{grid-column:auto}}
+.guide-card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc2);
+  border-radius:9px;padding:9px 11px;margin-top:8px}
+.guide-card b{display:block;font-size:13px;color:var(--acc2)}
+.guide-card p{margin:3px 0 0;font-size:12.5px;line-height:1.5}
+.guide-card .note{margin-top:4px}
+.grp{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+padding:10px 12px;margin:8px 0}
+.grp b{font-size:13.5px}
+.grp .members{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.grp .members .chip{margin:0}
+.grp .quote{margin:8px 0 0;font-size:12.5px}
+.axline{display:flex;justify-content:space-between;gap:10px;align-items:baseline;
+font-size:12.5px;padding:2px 0;border-bottom:1px solid var(--line)}
+.axline:last-child{border-bottom:0}
+.axline span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.psychline{font-size:12px;color:var(--mut);line-height:1.5;margin-top:5px}
+.reasonline{font-size:12px;color:var(--mut);line-height:1.5;margin-top:5px}
+.risk{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;
+background:rgba(248,113,113,.12);color:#f87171;border:1px solid rgba(248,113,113,.3);
+margin-left:6px}
+html[data-theme="light"] .risk{color:#b91c1c;background:rgba(185,28,28,.07);
+border-color:rgba(185,28,28,.22)}
+.netsec{display:grid;gap:8px}
+.netsec .row{grid-template-columns:160px 1fr 42px}
+.sec-title{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);
+  margin:12px 0 6px;font-weight:600}
+.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.score-grid{grid-template-columns:1fr}}
+.score-box{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.score-box h4{font-size:12.5px;margin:0 0 6px;color:var(--mut);font-weight:600}
+.score-row{display:grid;grid-template-columns:104px 1fr 34px 62px;gap:7px;
+  align-items:center;font-size:12px;margin:4px 0}
+.score-row .ci{color:var(--mut);font-size:11px;white-space:nowrap}
+.score-row .nodata{grid-column:3/5;color:var(--mut);font-size:11px;white-space:nowrap;text-align:right}
+.radar{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:15px}
+@media(max-width:820px){.radar{grid-template-columns:1fr}}
+.radar-cap{font-size:.5em;color:var(--mut);text-align:center;text-transform:uppercase;
+  letter-spacing:.06em;margin:2px 0 4px}
+.radar svg{max-width:190px}
+.ptier{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(122,162,255,.12);
+  color:var(--acc);border:1px solid rgba(122,162,255,.25)}
+.ptier.t2{background:rgba(240,180,41,.12);color:var(--acc2);border-color:rgba(240,180,41,.3)}
+.ptier.t3{background:rgba(74,222,128,.12);color:var(--ok);border-color:rgba(74,222,128,.3)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.kv div{background:var(--panel2);border-radius:8px;padding:6px 8px;font-size:12.5px}
+.kv b{font-weight:650}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.chips .chip{margin:0}
+.ling-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.ling-grid{grid-template-columns:1fr}}
+.ling-table td:first-child{color:var(--mut);white-space:nowrap;width:52%}
+.contr{color:var(--warn);font-size:12.5px}
+.limits{color:var(--mut);font-size:12px;line-height:1.5}
+.arc{font-size:13px;margin:6px 0}
+.system-list{counter-reset:sys;margin:0;padding-left:20px}
+.system-list li{margin:8px 0}
+.pol-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+.pol-list{display:grid;gap:12px;margin-top:12px}
+.pol-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.pol-card header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.pol-card h3{font-size:16px;margin:0 0 3px}
+.pol-axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 4px}
+.pol-axis{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;
+  font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.pol-axis span{color:var(--mut)}
+.pol-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.pol-box{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+.pol-box h4{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 6px}
+.pol-kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}
+.pol-kv span{color:var(--mut)}
+.pol-report{margin-top:8px}
+.pol-report summary{color:var(--acc);margin-top:0}
+.pol-md{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:12px;margin:8px 0 0;max-height:540px;overflow:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(max-width:820px){.pol-axes{grid-template-columns:1fr 1fr}.pol-grid{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<header class="top wrap">
+  <div class="sitebar">
+    <a class="brand" href="/" aria-label="Synapse — на главную">
+      <img class="brand-logo" src="logo.png" alt="" aria-hidden="true">
+      <span class="brand-name">Synapse</span>
+    </a>
+    <nav class="head-menu">
+      <a href="/">Главная</a>
+      <a href="/app" aria-current="page">Приложение</a>
+      <a href="/portraits">Портреты</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Переключить тему"></button>
+  </div>
+  <div class="chatbar">
+    <label for="chatSel">Чат</label>
+    <select id="chatSel"></select>
+    <span class="note" id="genline"></span>
+    <button class="btn" id="repeatBtn" type="button" style="margin-left:auto"
+      title="Дособрать сообщения с момента последнего сбора и обновить анализ">Повторить</button>
+    <a class="btn" href="/app" style="text-decoration:none">← Новый чат</a>
+    <span class="note" id="repeatMsg" style="flex-basis:100%"></span>
+  </div>
+  <h1 id="pageTitle">Анализ чата</h1>
+  <p class="sub" id="subline"></p>
+  <div class="kpis" id="kpis"></div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main class="wrap">
+<section class="tab on" id="t-overview">
+  <div class="grid">
+    <div class="card"><h2>Что происходило</h2><div id="overviewText"></div></div>
+    <div class="card"><h2>Кто держит разговор</h2><div id="pareto"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Сообщения по дням</h2><div id="daysMini"></div>
+    <div class="legend"><span><i style="background:var(--acc2)"></i>пик периода</span>
+    <span><i style="background:var(--chart)"></i>остальные дни</span></div></div>
+</section>
+<section class="tab" id="t-insights">
+  <div class="callout">Шесть ключевых показателей: концентрация внимания, порог активности,
+    пик и ночная активность, главная тема и крупнейший смысловой кластер.</div>
+  <div class="cards" id="insightCards"></div>
+</section>
+<section class="tab" id="t-time">
+  <div class="card"><h2>Сообщения по дням</h2><div id="daysChart"></div></div>
+  <div class="card" style="margin-top:14px"><h2>Сообщения по часам (UTC)</h2><div id="hoursChart"></div>
+    <p class="note">Метки в файле — UTC. Для Москвы +3 ч, для Киева +2 ч (ноябрь).</p></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Ритм</h2><div id="rhythm"></div></div>
+    <div class="card"><h2>Формат общения</h2><div id="format"></div></div>
+  </div>
+</section>
+<section class="tab" id="t-topics">
+  <div class="card"><h2>Темы за период</h2>
+    <p class="note">Одно сообщение может попадать в несколько тем — сумма больше 100%.</p>
+    <div id="topicBars"></div></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Тематические кластеры</h2><div id="topicClusters"></div></div>
+    <div class="card"><h2>Чего почти нет</h2><div id="topicGaps"></div></div>
+  </div>
+</section>
+<section class="tab" id="t-ling">
+  <div class="callout">Лингвистический анализ чата: офлайн-словари ru/uk/en, эвристический NER,
+    Flesch-адаптация читаемости и LDA (sklearn) с откатом на словарные темы.
+    Модели transformers/sentiment для ru/uk не загружаются.</div>
+  <div class="ling-grid">
+    <div class="card"><h2>Корпус и языки</h2><div id="lingCorpus"></div></div>
+    <div class="card"><h2>Читаемость и стилометрия</h2>
+      <div id="lingRead"></div><div id="lingStyle" style="margin-top:10px"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>LIWC / Empath-категории</h2>
+    <p class="note">Плотность маркеров на 1000 слов по офлайн-словарям. Это частоты лексики,
+      а не психологический тест.</p><div id="lingLiwc"></div></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Sentiment + Emotion</h2>
+      <p class="note">Доля сообщений с преобладанием позитивной/негативной лексики и топ эмоций
+        отдельно для ru, uk и en.</p><div id="lingSent"></div></div>
+    <div class="card"><h2>LDA / темы</h2><div id="lingTopics"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>NER и частотные сущности</h2>
+    <p class="note">Справочник стран, городов, организаций и событий плюс капитализованные
+      упоминания. Эвристика, а не полноценная модель NER.</p><div id="lingNer"></div></div>
+</section>
+<section class="tab" id="t-people">
+  <div class="card"><h2>Активные участники</h2>
+    <p class="note" id="qualNote" style="margin:-4px 0 12px"></p>
+    <div class="toolbar"><input type="search" id="q" placeholder="Фильтр по имени, ID или кластеру…">
+      <span class="note" id="cntPeople"></span></div>
+    <div style="overflow-x:auto">
+      <table id="peopleTable">
+        <thead><tr>
+          <th data-k="idx" class="num">#</th><th data-k="n">Автор</th>
+          <th data-k="cl">Кластер</th>
+          <th data-k="c" class="num">Сообщ.</th><th data-k="w" class="num">Слов</th>
+          <th data-k="s" class="num">Доля</th>
+          <th data-k="m" class="num">Медиана</th><th data-k="d" class="num">Дней</th>
+          <th data-k="ni" class="num">Ночь</th><th data-k="q" class="num">Вопросы</th>
+          <th data-k="rt" class="num">Реакция</th><th data-k="win">Активность (UTC)</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:10px">В таблицу попадают только те, у кого за всё время сбора
+    набралось ≥ 5000 слов. Остальные из топ-10% сохраняются в данных, но здесь
+    не показываются; когда человек доберёт объём, он появится с пометкой «новый».
+    Клик по заголовку — сортировка. «Реакция» — медиана минут до следующей чужой реплики.</p></div>
+</section>
+<section class="tab" id="t-network">
+  <div class="grid">
+    <div class="card"><h2>Сетка контактов</h2>
+      <p class="note">Reply-граф Telegram, упоминания @username и совместная активность
+      в пределах 10 минут. Если в файле нет reply-полей, остаются упоминания и совместная активность.</p>
+      <div id="netGraph"></div>
+      <div class="note" id="netReplyNote" style="margin-top:6px"></div></div>
+    <div class="card"><h2>Неформальные лидеры</h2>
+      <p class="note">Оценка учитывает упоминания, число связей и объём сообщений.</p>
+      <div id="netLeaders"></div></div>
+  </div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Группировки</h2>
+      <p class="note">Связные сообщества в графе упоминаний и совместной активности.</p>
+      <div id="netGroups"></div></div>
+    <div class="card"><h2>Координация, боты, копипаста</h2>
+      <p class="note">Повторяющиеся тексты, подозрительная частота и синхронные всплески.
+      Это признаки, а не доказательство бота.</p>
+      <div id="netCoord"></div></div>
+  </div>
+</section>
+<section class="tab" id="t-quality">
+  <div class="grid">
+    <div class="card"><h2>Живость и выгорание</h2>
+      <p class="note">Темп, вовлечённость и остывание активных участников во второй половине периода.</p>
+      <div id="qLive"></div></div>
+    <div class="card"><h2>Грамотность письма</h2>
+      <p class="note">Формальные маркеры: пунктуация, заглавные, пробелы, повторы, смешение алфавитов.
+      Это не орфографический экзамен.</p>
+      <div id="qLit"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Тональность и stance</h2>
+    <p class="note">Словарная тональность и отношение к ключевым темам. Stance — прокси по тону,
+    а не политологический вывод.</p>
+    <div id="qSent"></div></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Качество дискуссии</h2><div id="qDisc"></div></div>
+    <div class="card"><h2>Уязвимые места повестки</h2>
+      <p class="note">Темы, где много эмоций и категоричности, но мало ссылок, аргументов и вопросов.</p>
+      <div id="qWeak"></div></div>
+  </div>
+</section>
+<section class="tab" id="t-profiles">
+  <div class="callout warn"><b>Это не диагноз и не тест.</b> Портреты строятся только для прошедших
+  порог активности (≥ 200 сообщений и ≥ 5000 слов) и при ≥ 12 свежих сообщениях.
+  Для анализа берутся только сообщения с более чем тремя предложениями; все посты
+  сохраняются в истории. Big Five, СМИЛ и Лири в такой выборке невалидны на уровне
+  отдельного человека; ниже — гипотезы о коммуникативном стиле, а не оценка личности.
+  Согласия на обработку нет, данные публичные. Не использовать для давления, манипуляции и кадровых решений.
+  <br><span class="small">Big Five ниже — относительный балл 0–100 внутри группы. СМИЛ/MMPI по тексту не строится,
+  вместо шкал в карточках даны речевые маркеры.</span>
+    <h2 style="font-size:17px;margin:12px 0 4px">Кластеры по шести дихотомиям</h2>
+    <p class="note">Метка профиля определяется сочетанием шести осей: радикальность,
+      конформность, агрессия, догматизм, поляризация и влияние. Балл оси — z-score
+      внутри чата; при малом числе профилей используются фиксированные якоря.
+      Нижняя граница — <b>10 000 слов</b> на человека; 15–20 000 слов рекомендуется
+      для влияния и поляризации, 25 000+ даёт устойчивую динамику. Это эвристика по
+      лексике, стилю, метаданным и психометрическим прокси, не диагноз и не тест.
+      Метки не предназначены для давления, манипуляции и кадровых решений.</p>
+    <div class="clusters" id="clusterAxes"></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <h2>Группы профилей</h2>
+    <p class="note">Для каждой группы указан ближайший архетип из CLUSTER_GUIDE.md —
+      описание поведения, а не диагноз. Размер архетипа взят из исходной кластеризации
+      179 профилей; размер группы — из текущего чата.</p>
+    <div id="clusterGroups" style="margin-top:14px"></div>
+  </div>
+  <div class="toolbar"><input type="search" id="qp" placeholder="Найти человека или кластер…">
+    <span class="note" id="cntProf"></span></div>
+  <div class="cards" id="cards"></div>
+  <div class="card" style="margin-top:14px">
+    <h2>Речевые маркеры вместо шкал СМИЛ</h2>
+    <p class="note">СМИЛ/MMPI по 12–39 репликам не строится: шкалы требуют стандартизированного опросника
+    и валидации. Ниже — то, что действительно можно посчитать по тексту: плотность мата, агрессии,
+    категоричности, отрицаний и юмора на 1000 слов. Высокие значения — это стиль речи, не диагноз.</p>
+    <div style="overflow-x:auto"><table id="mmpiTable">
+      <thead><tr><th>Автор</th><th class="num">Мат</th><th class="num">Агрессия</th>
+      <th class="num">Категоричность</th><th class="num">Отрицания</th><th class="num">Юмор</th></tr></thead>
+      <tbody></tbody></table></div>
+  </div>
+</section>
+<section class="tab" id="t-politics">
+  <div class="callout">Полные результаты анализа политических профилей, прошедших порог
+    кода — <b id="polThreshold">15 000</b> слов на профиль. Это тот же набор осей и
+    психометрических прокси, что и в карточках: это не диагноз
+    и не используется для кадровых решений.</div>
+  <div class="card">
+    <div class="pol-head">
+      <div><h2>Политические профили</h2>
+        <p class="note" id="polStatus">Результаты загружаются при открытии вкладки.</p></div>
+      <div class="toolbar" style="margin:0">
+        <input type="search" id="polQ" placeholder="Имя, Telegram или кластер…">
+        <span class="note" id="polCount"></span>
+      </div>
+    </div>
+    <div class="pol-list" id="polList"></div>
+  </div>
+</section>
+<section class="tab" id="t-howto">
+  <div class="grid">
+    <div class="card"><h2>Общий протокол</h2><div id="howGeneral"></div></div>
+    <div class="card"><h2>Чего не делать</h2><div id="howDont"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Деловой угол</h2><div id="biz"></div></div>
+  <div class="card" style="margin-top:14px"><h2>По людям</h2><div id="howList"></div></div>
+</section>
+<section class="tab" id="t-semantics">
+  <div class="card"><h2>Ключевые термины</h2>
+    <p class="note">Слова и основы, которые чаще всего встречаются в сообщениях этого чата.
+    Вес учитывает редкость: общеупотребительные слова вроде «просто» и «вообще» отброшены.</p>
+    <div id="semTerms"></div></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Устойчивые связки</h2>
+      <p class="note">Пары слов, которые встречаются рядом чаще случайного. PMI — сила связи.</p>
+      <div id="semColloc"></div></div>
+    <div class="card"><h2>Эмоциональный профиль</h2>
+      <p class="note">Доля маркеров на 1000 слов: смех, надежда, злость, тревога, мат, отрицания.</p>
+      <div id="semEmo"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Смысловые кластеры</h2>
+    <p class="note">Сообщения сгруппированы по близости лексики (k-means по tf-idf). Подпись — самые
+    характерные слова кластера, ниже — типичная реплика.</p>
+    <div id="semClusters"></div></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h2>Сеть совместной встречаемости</h2>
+      <p class="note">Слова, которые регулярно появляются в одних и тех же сообщениях. Толщина линии — частота пары.</p>
+      <div id="semNet"></div></div>
+    <div class="card"><h2>Семантические поля</h2>
+      <p class="note">Какая лексика доминирует: доля слов в сообщениях, попавших в тематические словари.</p>
+      <div id="semFields"></div></div>
+  </div>
+</section>
+<section class="tab" id="t-method">
+  <div class="card"><h2>Как считалось</h2><div id="method"></div></div>
+  <div class="card" style="margin-top:14px"><h2>Ограничения</h2><div id="limits"></div></div>
+</section>
+<section class="tab" id="t-system">
+  <div class="card"><h2>Система оценки текста</h2>
+    <p class="note">Системы навыка <code>semantic</code>, заложенные в методологию.
+      В панели они реализованы офлайн-эвристиками: без вызова LLM на каждое сообщение
+      и без загрузки внешних моделей.</p>
+    <ol class="system-list" id="systemList"></ol></div>
+  <div class="card" style="margin-top:14px"><h2>Что из этого отображается</h2>
+    <p class="note">Сегментация, temperature, theme graph, speech acts, argumentation,
+      narrative, pragmatics, hedging/confidence, emotional arc и contradictions
+      частично совпадают с лингвистическим блоком и карточками.profile-level.
+      Там, где нужен LLM-разбор, выводится описывающий прокси, а не выдуманная оценка.</p>
+    <div id="systemMap"></div></div>
+</section>
+<footer class="wrap" id="footer"></footer>
+</main>
+<dialog class="profile-modal" id="profileModal" aria-label="Подробный профиль">
+  <div class="modal-head"><b id="profileModalTitle">Профиль</b>
+    <button class="modal-close" type="button" id="profileModalClose" aria-label="Закрыть">×</button>
+  </div>
+  <div class="modal-body" id="profileModalBody"></div>
+</dialog>
+<script>
+if (window.self !== window.top) document.documentElement.classList.add('embedded');
+const D = __DATA__;
+const CHATS = D.chats || [];
+const BIG = D.bn, OCT = D.on, OO = D.oo;
+let C = null, P = null, SEM = null, L = null, S = null, CH = 0, BOTS = new Map();
+if (!CHATS.length) {
+  document.body.innerHTML = '<div class="wrap" style="max-width:720px;margin:60px auto;padding:0 20px">' +
+    '<h1>Пока нет данных</h1><p class="muted">Соберите чат в приложении Synapse.</p>' +
+    '<p><a class="btn" href="/app" style="text-decoration:none">← К форме</a></p></div>';
+  throw new Error('no chats');
+}
+
+const fmt = n => Number(n).toLocaleString('ru-RU');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const pad = h => String(h).padStart(2,'0');
+const pct = v => String(v).replace('.', ',') + '%';
+const pct1 = v => Number(v).toFixed(1).replace('.', ',') + '%';
+const num = v => String(v).replace('.', ',');
+const NO_DATA = 'недостаточно данных';
+const NO_INFO = 'данные собираются';
+const isZero = v => v === null || v === undefined || v === '' ||
+  (Number.isFinite(Number(v)) && Number(v) === 0);
+const allZero = obj => {
+  const vals = Object.values(obj || {}).filter(v => v !== null && v !== undefined && v !== '');
+  return !vals.length || vals.every(isZero);
+};
+const zeroNote = () => `<div class="note">${NO_INFO}</div>`;
+const permille = v => isZero(v) ? NO_DATA : `${num(v)} ‰`;
+const mins = v => v == null ? '—' : (v < 1 ? '<1' : num(v));;
+const plural = (n, one, few, many) => {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5) return few;
+  if (b === 1) return one;
+  return many;
+};
+
+const CL_COLORS = {
+  1:[74,222,128], 2:[248,113,113], 3:[240,180,41], 4:[167,139,250],
+  5:[244,114,182], 6:[251,146,60], 7:[132,204,22], 8:[239,68,68],
+  9:[56,189,248], 10:[148,163,184], 11:[45,212,191], 12:[129,140,248],
+  13:[232,121,249], 14:[161,170,190]
+};
+function clBadgeStyle(id){
+  const c = CL_COLORS[Number(id)] || CL_COLORS[14];
+  return `background:rgba(${c[0]},${c[1]},${c[2]},.12);color:rgb(${c[0]},${c[1]},${c[2]});` +
+    `border-color:rgba(${c[0]},${c[1]},${c[2]},.32)`;
+}
+function sigma(v){
+  const x = Number(v) || 0;
+  return (x > 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + 'σ';
+}
+function axisSide(a, v){
+  const x = Number(v) || 0;
+  if (x >= .15) return esc(a.high || 'высокий полюс');
+  if (x <= -.15) return esc(a.low || 'низкий полюс');
+  return 'смешанно';
+}
+
+const selEl = document.getElementById('chatSel');
+selEl.innerHTML = CHATS.map((c, i) =>
+  `<option value="${i}">${esc(c.name)} · ${fmt(c.corpus.n_user)}</option>`).join('');
+selEl.addEventListener('change', () => selectChat(Number(selEl.value)));
+
+const TABS = [['overview','Обзор'],['insights','Инсайты'],['time','Время'],['topics','Темы'],
+  ['ling','Лингвистика'],['semantics','Семантика'],['network','Связи'],['quality','Качество'],
+  ['people','Активные'],['profiles','Портреты'],['politics','Политика'],['howto','Как начинать'],
+  ['method','Методология'],['system','Система']];
+const tabsEl = document.getElementById('tabs');
+tabsEl.innerHTML = TABS.map((t, i) =>
+  `<button data-tab="${t[0]}" class="${i === 0 ? 'on' : ''}">${t[1]}</button>`).join('');
+tabsEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tabsEl.querySelectorAll('button[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 't-' + b.dataset.tab));
+  if (b.dataset.tab === 'politics') loadPolitical();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
+function renderHeader() {
+  document.getElementById('pageTitle').textContent = CHATS[CH].name;
+  document.title = CHATS[CH].name + ' — Synapse';
+  document.getElementById('subline').textContent =
+    C.period[0] + ' — ' + C.period[1] + ' UTC · ' + fmt(C.n_user) + ' ' +
+    plural(C.n_user, 'сообщение', 'сообщения', 'сообщений') + ' · ' +
+    fmt(C.n_authors) + ' ' + plural(C.n_authors, 'автор', 'автора', 'авторов') +
+    ' · ' + C.top_k + ' в топ-10%';
+  document.getElementById('genline').textContent =
+    'Обновлено ' + D.generated + ' · чатов с данными: ' + CHATS.length +
+    (D.skipped && D.skipped.length ? ' · без данных: ' + D.skipped.length : '');
+  document.getElementById('kpis').innerHTML = [
+    [fmt(C.n_user), plural(C.n_user, 'сообщение', 'сообщения', 'сообщений')],
+    [fmt(C.n_authors), plural(C.n_authors, 'автор', 'автора', 'авторов')],
+    [fmt(C.qualified || 0), 'прошли порог 200 сообщений и 5000 слов'],
+    [pct(C.share_top), 'доля топ-10%'],
+    [fmt(C.episodes), plural(C.episodes, 'эпизод', 'эпизода', 'эпизодов')],
+    [C.len.median, 'медиана символов']
+  ].map(k => `<div class="kpi"><div class="v">${k[0]}</div><div class="l">${k[1]}</div></div>`).join('');
+}
+function selectChat(i) {
+  CH = i;
+  selEl.value = i;
+  const ch = CHATS[i];
+  C = ch.corpus; P = ch.people; SEM = ch.semantics; L = ch.linguistic || {};
+  S = ch.social || {};
+  BOTS = new Map(((S.coordination || {}).suspicious || []).map(x => [String(x.id), x]));
+  renderHeader();
+  renderAll();
+}
+
+/* ---------- графики ---------- */
+function vbars(labels, values, opt={}){
+  const W=760,H=210,padL=42,padB=30,padT=12;
+  const max=Math.max(...values,1), iw=W-padL-10, ih=H-padB-padT;
+  const bw=iw/values.length, gap=Math.min(8,bw*.22);
+  const step = opt.labelEvery || Math.ceil(values.length / 12);
+  let g='';
+  for(let i=0;i<=4;i++){
+    const y=padT+ih-ih*i/4;
+    g+=`<line class="vgrid" x1="${padL}" x2="${W-10}" y1="${y}" y2="${y}"/>`+
+       `<text class="axis" x="${padL-8}" y="${y+4}" text-anchor="end">${Math.round(max*i/4)}</text>`;
+  }
+  values.forEach((v,i)=>{
+    const h=ih*v/max, x=padL+i*bw+gap/2, y=padT+ih-h;
+    g+=`<rect class="bar${opt.hot===i?' hot':''}" x="${x}" y="${y}" width="${bw-gap}" height="${h}" rx="3">`+
+       `<title>${esc(labels[i])}: ${fmt(v)}</title></rect>`;
+    if (i % step === 0)
+      g+=`<text class="axis" x="${x+(bw-gap)/2}" y="${H-10}" text-anchor="middle">${esc(labels[i])}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function hbars(items){
+  const W=760,row=30,H=items.length*row+8,labW=250,bw=W-labW-70;
+  const max=Math.max(...items.map(i=>i.v),1);
+  return `<svg viewBox="0 0 ${W} ${H}">` + items.map((it,i)=>{
+    const y=i*row, w=Math.max(2,bw*it.v/max);
+    return `<text class="axis" x="0" y="${y+19}">${esc(it.l)}</text>`+
+      `<rect class="bar" x="${labW}" y="${y+6}" width="${w}" height="14" rx="4"><title>${esc(it.l)}: ${it.v}%</title></rect>`+
+      `<text class="axis" x="${labW+w+8}" y="${y+19}">${pct1(it.v)}</text>`;
+  }).join('') + '</svg>';
+}
+function spark(values){
+  const w=170,h=26,max=Math.max(...values,1),bw=w/values.length;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}">` + values.map((v,i)=>
+    `<rect x="${i*bw}" y="${h-h*v/max}" width="${Math.max(1,bw-1)}" height="${h*v/max}" fill="var(--chart)" opacity="${v?0.85:0.18}"><title>${pad(i)}:00 — ${v}</title></rect>`
+  ).join('') + '</svg>';
+}
+function radar(vals){
+  const S=190,cx=95,cy=95,R=62,n=8,pts=[];
+  for(let i=0;i<n;i++){
+    const a=-Math.PI/2+i*2*Math.PI/n, r=R*Math.max(vals[i],5)/100;
+    pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);
+  }
+  let g='';
+  for(const k of [.25,.5,.75,1]){
+    const rp=[]; for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;rp.push([cx+R*k*Math.cos(a),cy+R*k*Math.sin(a)]);}
+    g+=`<polygon points="${rp.map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--line)"/>`;
+  }
+  for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;
+    g+=`<line x1="${cx}" y1="${cy}" x2="${cx+R*Math.cos(a)}" y2="${cy+R*Math.sin(a)}" stroke="var(--line)"/>`;}
+  g+=`<polygon points="${pts.map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' ')}" fill="rgba(122,162,255,.18)" stroke="var(--acc)" stroke-width="1.6"/>`;
+  return `<svg viewBox="0 0 ${S} ${S}" style="max-width:190px;margin:0 auto">${g}</svg>`;
+}
+function polyRadar(obj, order, names){
+  if (allZero(obj)) return zeroNote();
+  const S = 190, cx = 95, cy = 95, R = 62, n = order.length;
+  const xy = (i, r) => {
+    const a = -Math.PI / 2 + 2 * Math.PI * i / n;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+  let g = '';
+  for (const f of [.25,.5,.75,1]) {
+    const p = order.map((_, i) => xy(i, R*f).map(x => x.toFixed(1)).join(','));
+    g += `<polygon points="${p.join(' ')}" fill="none" stroke="var(--line)"/>`;
+  }
+  order.forEach((_, i) => {
+    const [x,y] = xy(i, R);
+    g += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)"/>`;
+  });
+  const pts = order.map((k, i) =>
+    xy(i, R*Math.max(0, Math.min(100, Number((obj||{})[k]) || 0))/100)
+      .map(x => x.toFixed(1)).join(','));
+  g += `<polygon points="${pts.join(' ')}" fill="rgba(122,162,255,.18)" stroke="var(--acc)" stroke-width="1.6"/>`;
+  order.forEach((k, i) => {
+    const [x,y] = xy(i, R+22);
+    g += `<text class="axis" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle">${esc(k)}</text>`;
+  });
+  const title = order.map(k => `${(names||{})[k] || k}: ${(obj||{})[k] ?? 0}`).join('; ');
+  return `<svg class="radar-svg" viewBox="0 0 ${S} ${S}" role="img" aria-label="${esc(title)}">` +
+    `<title>${esc(title)}</title>${g}</svg>`;
+}
+
+/* ---------- обзор ---------- */
+function renderOverview(){
+  const top3 = C.topics.slice(0,3).map(t=>t.t).join(', ');
+  const t3sum = C.topics.slice(0,3).reduce((a,t)=>a+t.pct,0);
+  document.getElementById('overviewText').innerHTML = `<ul class="clean">
+    <li><b>${fmt(C.n_user)}</b> ${plural(C.n_user, 'сообщение', 'сообщения', 'сообщений')}
+        от <b>${fmt(C.n_authors)}</b> ${plural(C.n_authors, 'автора', 'авторов', 'авторов')} —
+        около ${fmt(C.per_day)} в сутки.</li>
+    <li>Три ведущие темы дают <b>${pct(Math.round(t3sum * 10) / 10)}</b> сообщений: <b>${esc(top3)}</b>.</li>
+    <li>Самый плотный день — <b>${esc(C.busiest.d)}</b>: ${C.busiest.n} сообщений.</li>
+    <li>Разговор идёт эпизодами: ${C.episodes} ${plural(C.episodes, 'эпизод', 'эпизода', 'эпизодов')},
+        медиана эпизода — ${num(C.ep_median)}
+        ${plural(Math.round(C.ep_median), 'сообщение', 'сообщения', 'сообщений')}.
+        Люди заходят на вспышку темы, а не живут в чате.</li>
+    <li>Медиана сообщения — <b>${C.len.median}</b> символа, ${C.style.q}% содержат вопрос.
+        Это реактивный диалог, а не длинные посты.</li></ul>`;
+
+  if (C.n_authors <= 2) {
+    document.getElementById('pareto').innerHTML =
+      `<div class="big">Это канал, а не чат</div>
+       <p class="muted small">Все сообщения идут от одного источника, участников в переписке нет.
+       Поэтому «топ-10%», портреты и рекомендации здесь не строятся: вкладки показывают повестку
+       канала — темы, ритм публикаций и семантику.</p>
+       <ul class="clean small">
+         <li>Сообщений: <b>${fmt(C.n_user)}</b>, период: ${esc(C.period[0].slice(0,10))} —
+             ${esc(C.period[1].slice(0,10))}.</li>
+         <li>Медиана сообщения: <b>${C.len.median}</b> символов.</li>
+       </ul>`;
+    document.getElementById('daysMini').innerHTML =
+      vbars(C.days.map(x=>x.d.slice(5)), C.days.map(x=>x.n),
+            {hot: C.days.findIndex(x=>x.d===C.busiest.d)});
+    return;
+  }
+  document.getElementById('pareto').innerHTML = `
+    <div class="big">${pct(C.share_top)} сообщений дают ${C.top_k} человек</div>
+    <p class="muted small">Концентрация умеренная: чат держится на широком ядре завсегдатаев,
+    а не на двух-трёх «звёздах». Лидер — ${esc(C.top_author.name || 'аноним')}:
+    ${C.top_author.n} сообщений (${pct(C.top_author.share)}).</p>
+    <ul class="clean small">
+      <li>Авторов с единственным сообщением: <b>${fmt(C.ones)}</b> из ${fmt(C.n_authors)}.</li>
+      <li>Медиана на автора: <b>${C.median_per_author}</b> ${plural(C.median_per_author,'сообщение','сообщения','сообщений')}.</li>
+      <li>Ночью (00–05 UTC) написано <b>${pct(C.night_share)}</b> сообщений — аудитория явно
+          растянута по часовым поясам.</li>
+    </ul>`;
+
+  document.getElementById('daysMini').innerHTML =
+    vbars(C.days.map(x=>x.d.slice(5)), C.days.map(x=>x.n),
+          {hot: C.days.findIndex(x=>x.d===C.busiest.d)});
+}
+
+/* ---------- время ---------- */
+function renderTime(){
+  const hotDay = C.days.findIndex(x=>x.d===C.busiest.d);
+  document.getElementById('daysChart').innerHTML =
+    vbars(C.days.map(x=>x.d.slice(5)), C.days.map(x=>x.n), {hot: hotDay});
+  const maxH = Math.max(...C.hours);
+  const hotH = C.hours.findIndex(v=>v===maxH);
+  document.getElementById('hoursChart').innerHTML =
+    vbars(C.hours.map((_,i)=>pad(i)), C.hours, {hot: hotH, labelEvery: 3});
+  const peak = C.hours.map((v,i)=>[i,v]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const low = C.hours.map((v,i)=>[i,v]).sort((a,b)=>a[1]-b[1]).slice(0,2);
+  document.getElementById('rhythm').innerHTML = `<ul class="clean">
+    <li>Пик — <b>${pad(peak[0][0])}:00–${pad(peak[0][0]+1)}:00 UTC</b>
+        (${peak[0][1]} ${plural(peak[0][1],'сообщение','сообщения','сообщений')}),
+        далее ${pad(peak[1][0])}:00 и ${pad(peak[2][0])}:00.</li>
+    <li>Утренний блок 08:00–10:00 UTC — второй по плотности: люди пишут по дороге на работу.</li>
+    <li>Минимум — ${pad(low[0][0])}:00 (${low[0][1]}) и ${pad(low[1][0])}:00 (${low[1][1]});
+        с 04:00 начинается подъём.</li>
+    <li>Ночная доля (00–05 UTC): <b>${C.night_share}%</b>. Это выше, чем даёт один
+        московский часовой пояс, — в чате заметная диаспора и жители Азии.</li></ul>`;
+  document.getElementById('format').innerHTML = `<ul class="clean">
+    <li>Средняя длина — ${num(C.len.mean)}, медиана ${num(C.len.median)}, p90 ${num(C.len.p90)},
+        максимум ${fmt(C.len.max)} символов.</li>
+    <li>Вопросы — <b>${pct(C.style.q)}</b>, эмодзи — <b>${pct(C.style.emoji)}</b>, CAPS — ${pct(C.style.caps)}.</li>
+    <li>Мат — <b>${num(C.style.swear)}</b> слова на 1000 (низко: правила чата запрещают, модерация банит).</li>
+    <li>Ссылок в комментариях практически нет: они запрещены правилами, весь контент — текстом.</li></ul>`;
+}
+
+/* ---------- темы ---------- */
+function renderTopics(){
+  const topics = C.topics || [];
+  const nz = topics.filter(t => t.n > 0);
+  document.getElementById('topicBars').innerHTML = nz.length
+    ? hbars(nz.map(t => ({l: t.t, v: t.pct})))
+    : '<p class="note">В этом чате тематические словари не сработали: слишком мало текста.</p>';
+
+  const lead = (nz.filter(t => t.pct >= 1).length ? nz.filter(t => t.pct >= 1) : nz).slice(0, 5);
+  document.getElementById('topicClusters').innerHTML = lead.length
+    ? `<ul class="clean">` + lead.map(t => {
+        const w = (t.w || []).slice(0, 5).join(', ');
+        return `<li><b>${esc(t.t)}</b> — ${pct(t.pct)} сообщений (${fmt(t.n)}).
+          ${w ? 'Характерные слова: ' + esc(w) + '.' : ''}</li>`;
+      }).join('') + `</ul>
+      <p class="note" style="margin-top:10px">Группы перечислены по фактической доле сообщений
+      в этом чате; слова — самые характерные для группы по сравнению с остальным чатом.</p>`
+    : '<p class="note">Тематические кластеры не определились.</p>';
+
+  const gaps = topics.filter(t => t.pct < 5).sort((a, b) => a.pct - b.pct);
+  const empty = gaps.filter(t => t.n === 0);
+  document.getElementById('topicGaps').innerHTML = gaps.length
+    ? `<p class="note" style="margin:0 0 8px">Из ${topics.length} тем ${empty.length}
+        не встречаются вовсе, ещё ${gaps.length - empty.length} — ниже 5% сообщений.</p>
+      <ul class="clean">` + gaps.map(t => {
+        const w = (t.w || []).slice(0, 3).join(', ');
+        return `<li><b>${esc(t.t)}</b> — ${t.n ? pct(t.pct) + ' (' + fmt(t.n) + ')' : 'ни одного сообщения'}
+          ${w ? '<span class="note">· редкие слова: ' + esc(w) + '</span>' : ''}</li>`;
+      }).join('') + `</ul>`
+    : '<p class="note">Пробелов почти нет: каждая тема встречается хотя бы в 5% сообщений.</p>';
+}
+
+/* ---------- кластеры по шести дихотомиям ---------- */
+function psychLine(title, obj){
+  const pairs = Object.entries(obj || {}).filter(([, v]) =>
+    v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)))
+    .map(([k, v]) => `${esc(k)} ${num(v)}`).join(' · ');
+  return pairs ? `<div class="psychline"><b>${esc(title)}:</b> ${pairs}</div>` : '';
+}
+function guideCard(g, label='', compact=true){
+  if (!g) return '';
+  const bullets = (items, head) => (items || []).length
+    ? `<div class="note" style="margin-top:6px"><b>${head}:</b><ul class="clean" style="margin:4px 0 0">` +
+      items.map(x => `<li>${esc(x)}</li>`).join('') + `</ul></div>` : '';
+  const details = compact ? '' :
+    bullets(g.traits, 'Черты') +
+    (g.topics ? `<div class="note" style="margin-top:6px"><b>Темы:</b> ${esc(g.topics)}</div>` : '') +
+    bullets(g.do, 'Что делать') + bullets(g.dont, 'Чего избегать') +
+    (g.tone ? `<div class="note" style="margin-top:6px"><b>Тон:</b> ${esc(g.tone)}</div>` : '');
+  const desc = g.description || g.desc || '';
+  return `<div class="guide-card"><b>${esc(g.name)} (размер: ${fmt(g.size)} чел.)</b>
+    <p>${esc(desc)}</p>${details}
+    ${label ? `<div class="note" style="margin-top:6px">${esc(label)}</div>` : ''}</div>`;
+}
+function renderClusters(){
+  const cs = (CHATS[CH] || {}).clusters || {};
+  const axes = cs.axes || [];
+  const groups = cs.groups || [];
+  if (!document.getElementById('clusterAxes')) return;
+  document.getElementById('clusterAxes').innerHTML = axes.length
+    ? axes.map(a => `<div class="cl-item"><b>${esc(a.name)} · ${esc(a.high)} ↔ ${esc(a.low)}</b>
+        <span>${esc(a.meaning || '')}</span></div>`).join('')
+    : '<p class="note">Таксономия осей недоступна для этого чата.</p>';
+
+  const head = `<p class="note">Прошли порог 10 000 слов: <b>${fmt(cs.eligible || 0)}</b> ·
+    ниже порога: <b>${fmt(cs.below_min || 0)}</b> ·
+    ${cs.relative ? 'баллы — z-score внутри чата' : 'мало профилей: абсолютные якоря'}.
+    Портрет есть от 5 000 слов, но кластер назначается только от 10 000.</p>`;
+  const body = groups.length ? groups.map(g => {
+    const ax = axes.map(a => {
+      const v = (g.axes || {})[a.k] || 0;
+      return `<div class="axline"><span>${esc(a.name)} · ${esc(a.high)} ↔ ${esc(a.low)}</span>` +
+        `<span>${sigma(v)} · ${axisSide(a, v)}</span></div>`;
+    }).join('');
+    const ps = g.psychometric || {};
+    const psych = [
+      psychLine('Big Five', ps.big5), psychLine('HEXACO', ps.hexaco),
+      psychLine('SD3', ps.sd3), psychLine('Schwartz', ps.schwartz),
+      psychLine('Привязанность', ps.attachment), psychLine('Эмпатия', ps.eq),
+      psychLine('Искажения', ps.biases), psychLine('СМИЛ-прокси', ps.mmpi),
+      psychLine('16PF-прокси', ps.pf16), psychLine('MBTI-прокси', ps.mbti),
+    ].filter(Boolean).join('');
+    const quotes = (g.quotes || []).length
+      ? `<div class="sec-title">Типичные формулировки</div><ul class="clean">` +
+        g.quotes.map(q => `<li>«${esc(q)}»</li>`).join('') + '</ul>' : '';
+    const members = (g.members || []).length
+      ? `<div class="members">` + g.members.slice(0, 14).map(m =>
+          `<span class="chip" title="${esc(m.id)}">${esc(m.n || m.id)}</span>`).join('') +
+        `</div>` : '';
+    return `<div class="grp">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <b><span class="badge cl" style="${clBadgeStyle(g.id)}">${esc(g.code)}</span>
+          ${esc(g.name)} · ${fmt(g.size)} чел.</b>
+        <span class="note">уверенность: ${esc(g.confidence)}</span></div>
+      <div class="ctext" style="margin-top:6px">${esc(g.description)}</div>
+      ${guideCard(g.guide, 'Ближайший архетип из CLUSTER_GUIDE.md', false)}
+      <div style="margin-top:8px">${ax}</div>
+      ${psych}
+      ${quotes}
+      <div class="reasonline"><b>Рекомендация:</b> ${esc(g.recommendations)}</div>
+      ${(g.reasons || []).length ? `<div class="reasonline"><b>Почему такая уверенность:</b>
+        ${esc(g.reasons.join('; '))}</div>` : ''}
+      ${(g.limitations || []).length ? `<div class="reasonline"><b>Ограничения:</b>
+        ${esc(g.limitations.join('; '))}</div>` : ''}
+      <div class="sec-title">Участники</div>${members || '<span class="note">—</span>'}
+    </div>`;
+  }).join('') : '<p class="note">Ни один профиль не набрал 10 000 слов: кластеры появятся после следующих сборов.</p>';
+  const ref = (cs.guide || []).length
+    ? `<details class="always-block" style="margin-top:12px"><summary>Все архетипы из CLUSTER_GUIDE.md</summary>` +
+      cs.guide.map(x => guideCard(x, '', false)).join('') + `</details>`
+    : '';
+  document.getElementById('clusterGroups').innerHTML = head + body + ref;
+}
+
+/* ---------- таблица ---------- */
+let sortKey = 'c', sortDir = -1;
+function renderTable(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const rows = P.filter(p => !q || p.n.toLowerCase().includes(q) || p.id.includes(q) ||
+    (p.cluster && p.cluster.name.toLowerCase().includes(q)));
+  const sorted = [...rows].sort((a,b)=>{
+    if (sortKey === 'n') return sortDir * a.n.localeCompare(b.n, 'ru');
+    if (sortKey === 'idx') return sortDir * (P.indexOf(a) - P.indexOf(b));
+    const av = a[sortKey] ?? 0, bv = b[sortKey] ?? 0;
+    return sortDir * (av - bv);
+  });
+  document.querySelector('#peopleTable tbody').innerHTML = sorted.map(p => {
+    const idx = P.indexOf(p) + 1;
+    return `<tr>
+      <td class="num">${idx}</td>
+      <td>${nameLink(p)} <span class="note">#${p.id}</span>
+        ${p.new ? ' <span class="badge new">новый</span>' : ''}
+        ${p.pr?' <span class="badge">портрет</span>':''}
+        <div class="note" style="white-space:normal;max-width:330px">${esc(p.tp.map(t=>t[0]).join(' · ') || '—')}</div></td>
+      <td>${p.cluster ? `<span class="badge cl" style="${clBadgeStyle(p.cluster.id)}">${esc(p.cluster.code || p.cluster.id)} · ${esc(p.cluster.name)}</span>` : '<span class="note">— · нужно 10 000 слов</span>'}</td>
+      <td class="num">${fmt(p.c)}</td><td class="num">${fmt(p.w)}</td>
+      <td class="num">${pct(p.s)}</td><td class="num">${num(p.m)}</td>
+      <td class="num">${p.d}</td><td class="num">${pct(p.ni)}</td><td class="num">${pct(p.q)}</td>
+      <td class="num">${mins(p.rt)}</td>
+      <td>${esc(p.win || '—')}</td></tr>`;
+  }).join('') || `<tr><td colspan="12" class="note" style="white-space:normal">` +
+    (C.n_authors <= 2
+      ? 'Это канал: персональный список участников не строится.'
+      : 'Пока никто не набрал 5000 слов. Данные копятся: после следующих ' +
+        'сборов этот список пополнится.') + `</td></tr>`;
+  document.getElementById('cntPeople').textContent = `${rows.length} из ${P.length}`;
+  document.getElementById('qualNote').textContent = (C.n_authors <= 2)
+    ? 'Это канал, а не чат: участников нет, поэтому персональный список не строится.'
+    : `Из ${fmt(C.n_authors)} авторов в топ-10% входят ${fmt(C.top_k)}. Порог 5000 слов ` +
+      `прошли ${fmt(C.qualified || 0)} ` +
+      `(${pct(100 * (C.qualified || 0) / Math.max(C.n_authors, 1))} всех авторов); ` +
+      `ещё ${fmt(C.hidden || 0)} из топ-10% пока не добрали объём и в таблицу не выводятся.`;
+}
+document.querySelectorAll('#peopleTable th').forEach(th => {
+  th.addEventListener('click', () => {
+    const k = th.dataset.k;
+    if (k === 'idx') { sortKey = 'idx'; sortDir = 1; }
+    else if (sortKey === k) sortDir *= -1;
+    else { sortKey = k; sortDir = (k === 'n' || k === 'idx') ? 1 : -1; }
+    renderTable();
+  });
+});
+document.getElementById('q').addEventListener('input', renderTable);
+
+/* ---------- карточки ---------- */
+function bigBars(b){
+  return `<div class="b5">` + Object.keys(b).map(k =>
+    `<div class="row"><span class="muted">${esc(BIG[k])}</span>
+     <span class="track"><span class="fill" style="width:${b[k]}%"></span></span>
+     <span class="num">${b[k]}</span></div>`).join('') + `</div>`;
+}
+function tgPublic(p){
+  const tg = p.tg || {};
+  const raw = String(tg.username || p.un || '').replace(/^@/, '').trim();
+  return {
+    un: /^[A-Za-z0-9_]{5,32}$/.test(raw) ? raw : '',
+    about: tg.about || '', phone: tg.phone || ''
+  };
+}
+function nameLink(p){
+  const pub = tgPublic(p);
+  const name = esc(p.n || 'аноним');
+  const href = pub.un ? 'https://t.me/' + encodeURIComponent(pub.un)
+    : `tg://user?id=${encodeURIComponent(p.id)}`;
+  const external = href.startsWith('http');
+  const title = pub.un ? `@${pub.un}` : `ID ${p.id}`;
+  return `<a class="plink" href="${href}" title="${esc(title)}"` +
+    `${external ? ' target="_blank" rel="noopener"' : ''}>${name}</a>`;
+}
+function tgPublicLine(p){
+  const pub = tgPublic(p);
+  const bits = [];
+  if (pub.un) bits.push(`Telegram: <a href="https://t.me/${encodeURIComponent(pub.un)}" ` +
+    `target="_blank" rel="noopener">@${esc(pub.un)}</a>`);
+  if (pub.about) bits.push(`Bio: ${esc(pub.about)}`);
+  if (pub.phone) {
+    const digits = String(pub.phone).replace(/[^\d+]/g, '');
+    const tel = digits ? (digits.startsWith('+') ? digits : '+' + digits) : '';
+    bits.push(`Телефон: ${tel ? `<a href="tel:${esc(tel)}">${esc(pub.phone)}</a>` : esc(pub.phone)}`);
+  }
+  return bits.length ? `<div class="tg-public">${bits.join(' · ')}</div>` : '';
+}
+
+const HEXN = {H:'Честн.',E:'Эмоц.',X:'Экстр.',
+  A:'Доброж.',C:'Доброс.',O:'Откр.'};
+const D3N = {narциссизм:'Нарциссизм',макиавеллизм:'Макиавеллизм',психопатия:'Психопатия'};
+const PVQN = {власть:'Власть',достижение:'Достижение',гедонизм:'Гедонизм',
+  стимуляция:'Стимуляция',самостоятельность:'Самостоятельность',
+  универсализм:'Универсализм',доброжелательность:'Доброжелательность',
+  традиция:'Традиция',конформизм:'Конформизм',безопасность:'Безопасность'};
+function scoreBars(obj, ci, names){
+  if (allZero(obj)) return zeroNote();
+  return `<div class="score-box">` + Object.keys(obj).map(k => {
+    const v = obj[k], c = (ci||{})[k] || [];
+    const val = `<span class="num">${num(v)}</span><span class="ci">ДИ ${c[0] ?? '—'}–${c[1] ?? '—'}</span>`;
+    return `<div class="score-row"><span>${esc((names||{})[k] || BIG[k] || k)}</span>
+      <span class="track"><span class="fill" style="width:${Math.max(0,Math.min(100,Number(v)||0))}%"></span></span>
+      ${val}</div>`;
+  }).join('') + `</div>`;
+}
+function mapBox(title, obj, note, onlyPresent = true){
+  if (!obj || !Object.keys(obj).length) return '';
+  if (onlyPresent) {
+    const filtered = Object.fromEntries(Object.entries(obj).filter(([,v]) => !isZero(v)));
+    if (!Object.keys(filtered).length) return '';
+    obj = filtered;
+  }
+  if (allZero(obj)) return `<div class="score-box"><h4>${esc(title)}</h4>${zeroNote()}` +
+    (note ? `<div class="note">${esc(note)}</div>` : '') + `</div>`;
+  const rows = Object.entries(obj).map(([k,v]) => {
+    const val = isZero(v)
+      ? `<span class="nodata">${NO_DATA}</span>`
+      : `<span class="num">${num(v)}</span><span class="ci">‰</span>`;
+    return `<div class="score-row"><span>${esc(k)}</span><span class="track">
+      <span class="fill" style="width:${Math.max(0,Math.min(100,Number(v)||0))}%"></span>
+      </span>${val}</div>`;
+  }).join('');
+  return `<div class="score-box"><h4>${esc(title)}</h4>${rows}` +
+    (note ? `<div class="note">${esc(note)}</div>` : '') + `</div>`;
+}
+function tgBlock(p){
+  const t = p.tg || {};
+  const keys = ['reactions','media','voice_minutes','geo_count','contacts_shared',
+    'edited','replies','forwarded','status','last_seen','stories_visible'];
+  if (!keys.some(k => t[k] !== undefined && t[k] !== null)) return '';
+  const media = Object.entries(t.media || {}).filter(([,v]) => v > 0)
+    .map(([k,v]) => `${esc(k)} ${v}`).join(', ');
+  const rx = (t.reactions || []).slice(0,5)
+    .map(r => `<span class="chip">${esc(r[0])} · ${r[1]}</span>`).join('');
+  const rows = [];
+  if (rx) rows.push(`<div>Эмодзи-реакции: <b>${rx}</b></div>`);
+  if (media) rows.push(`<div>Медиа: <b>${esc(media)}</b></div>`);
+  if (t.voice_minutes) rows.push(`<div>Голосовые: <b>${num(t.voice_minutes)} мин</b></div>`);
+  if (t.geo_count) rows.push(`<div>Геолокация в сообщениях: <b>${t.geo_count}</b></div>`);
+  if (t.contacts_shared) rows.push(`<div>Контакты отправлены: <b>${t.contacts_shared}</b></div>`);
+  if (t.edited) rows.push(`<div>Отредактировано: <b>${t.edited}</b></div>`);
+  if (t.replies) rows.push(`<div>Ответы: <b>${t.replies}</b></div>`);
+  if (t.forwarded) rows.push(`<div>Пересылки: <b>${t.forwarded}</b></div>`);
+  if (t.status) rows.push(`<div>Статус: <b>${esc(t.status)}</b></div>`);
+  if (t.last_seen) rows.push(`<div>Последний вход: <b>${esc(t.last_seen)}</b></div>`);
+  if (t.contact) rows.push('<div>Контакт в моей записной книге: <b>да</b></div>');
+  if (t.mutual_contact) rows.push('<div>Взаимный контакт: <b>да</b></div>');
+  if (t.stories_visible) rows.push(`<div>Видимые истории: <b>${t.stories_visible}</b></div>`);
+  if (!rows.length) return '';
+  return `<div class="sec-title">Telegram-метаданные</div><div class="kv">${rows.join('')}</div>
+    <div class="note"> MTProto: только по видимым сообщениям и доступным статусам.
+      Устройства и содержание удалённых сообщений для других пользователей недоступны.</div>`;
+}
+function card(p){
+  const st = p.style || {}, sy = p.stylometry || {}, se = p.sentiment || {};
+  const mets = [
+    [fmt(p.c), 'сообщений'], [fmt(p.w), 'слов за всё время'],
+    [fmt(p.words_eff), 'слов после очистки'], [pct(p.long_share*100), 'длинных'],
+    [num(p.m), 'медиана симв.'], [pct(p.q), 'вопросов'],
+    [pct(st.night || 0), 'ночью'], [pct(st.emoji_share || 0), 'с эмодзи']
+  ].map(m => `<div><div class="v">${m[0]}</div><div class="l">${m[1]}</div></div>`).join('');
+  const tp = p.tp.map(t => `<span class="chip"><b>${esc(t[0])}</b> ${t[1]}%</span>`).join('');
+  const words = (p.w6 || []).map(w => `<span class="chip">${esc(w[0])} · ${w[1]}</span>`).join('');
+  const emo = (p.emoji_top || []).map(e => `<span class="chip">${esc(e[0])} · ${e[1]}</span>`).join('');
+  const emoWords = Object.entries(p.emotions || {}).map(([k,v]) =>
+    `<span class="chip">${esc(k)} · ${v}</span>`).join('');
+  const arcVals = (p.arc || []).slice(-12).map(v => `<span class="chip">${num(v)}</span>`).join('');
+  const bot = BOTS.get(String(p.id));
+  const how = (p.how || []).map(h => esc(h)).join('. ');
+  const howText = how ? how.charAt(0).toUpperCase() + how.slice(1) + '.' : '';
+  const hours = `<div class="hours"><span class="muted">Часы активности (UTC):</span>
+    <b>${esc(p.win || '—')}</b>${p.pk && p.pk.length ? ` <span class="note">· чаще в ${p.pk.map(pad).join(', ')} ч</span>` : ''}</div>`;
+  const pmMarkers = [sy.sent_len, sy.ttr, sy.hedging, sy.aggression,
+    p.sw, p.ag, p.ce, p.ng, p.hu];
+  const markerText = v => isZero(v) ? NO_DATA : num(v);
+  const stylBlock = pmMarkers.every(isZero) ? zeroNote() : `<div class="kv">
+      <div>Длина предложения: <b>${markerText(sy.sent_len)}</b> слов</div>
+      <div>Разнообразие (TTR): <b>${markerText(sy.ttr)}</b></div>
+      <div>Хеджирование: <b>${permille(sy.hedging)}</b></div>
+      <div>Агрессия: <b>${permille(sy.aggression)}</b></div>
+    </div>
+    <div class="note">Речевые маркеры на 1000 слов: мат ${markerText(p.sw)}, агрессия ${markerText(p.ag)},
+      категоричность ${markerText(p.ce)}, отрицания ${markerText(p.ng)}, юмор ${markerText(p.hu)}</div>`;
+  const radarBlock = p.le
+    ? `${radar(OO.map(k=>p.le[k]))}<div class="octname">профиль Лири · пик: ${esc(OCT[p.ar] || p.ar)}</div>`
+    : '';
+  const tierCls = p.tier >= 3 ? 't3' : p.tier >= 2 ? 't2' : '';
+  const midBoxes = [
+    mapBox('Dark Triad (SD3-лексика)', p.dark_triad, 'Подобные опроснику индексы, не диагноз.', true),
+    mapBox('Schwartz (PVQ-лексика)', p.schwartz, 'Ценностные темы по словарю.', true),
+    p.mbti ? `<div class="score-box"><h4>MBTI как коммуникативный стиль</h4>
+      <div class="big">${esc(p.mbti.type)}${p.mbti.socio ? ` · ${esc(p.mbti.socio)}` : ''}</div></div>` : '',
+    mapBox('Привязанность', p.attachment, '', true),
+    mapBox('Эмпатия и регуляция', p.eq, '', true),
+    mapBox('Когнитивные искажения', p.biases, '', true),
+  ].filter(Boolean);
+  const mid = p.tier >= 2 && midBoxes.length
+    ? `<div class="sec-title">Средний уровень · от 10 000 слов</div>
+       <div class="score-grid">${midBoxes.join('')}</div>` : '';
+  const pragRows = Object.entries(p.pragmatics || {}).filter(([,v]) => !isZero(v));
+  const highBoxes = [
+    mapBox('СМИЛ-подобная реконструкция по тексту', p.mmpi, 'Не MMPI: нет пунктов, норм и валидизации.'),
+    mapBox('16PF — описательный прокси', p.pf16, 'Не опросник, без лицензированных пунктов.'),
+    pragRows.length ? `<div class="score-box"><h4>Прагматика</h4>${pragRows.map(([k,v]) =>
+      `<div class="stat"><span class="stat-l">${esc(k)}</span><b>${num(v)}</b></div>`).join('')}</div>` : '',
+  ].filter(Boolean);
+  const high = p.tier >= 3 && highBoxes.length
+    ? `<div class="sec-title">Высокий уровень · от 20 000 слов</div>
+       <div class="score-grid">${highBoxes.join('')}</div>` : '';
+  const did = 'pd-' + String(p.id).replace(/[^A-Za-z0-9_-]/g, '_');
+  return `<article class="pcard">
+    <header><div><h3>${nameLink(p)}</h3>
+      <div class="note">#${p.id} · ${fmt(p.c)} сообщ. (${pct(p.s)}) · ${fmt(p.w)} слов за всё время</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <span class="ptier ${tierCls}">${esc(p.tier_name || 'профиль')}</span>
+        ${p.new ? '<span class="badge new">новый</span>' : ''}
+        ${bot ? `<span class="badge bot" title="${esc((bot.reasons||[]).join(' · '))}">признаки бота</span>` : ''}
+        ${p.cluster ? `<span class="badge cl" style="${clBadgeStyle(p.cluster.id)}">${esc(p.cluster.code || p.cluster.id)} · ${esc(p.cluster.name)}</span>` : ''}
+        ${p.ar ? `<span class="badge">${esc(p.ar)}</span>` : ''}</div></header>
+    ${p.pt ? `<div class="portrait"><b>Портрет</b>${esc(p.pt)}</div>` : ''}
+    ${tgPublicLine(p)}
+    <button class="btn detail-btn" type="button" data-detail="${did}"
+      data-title="${esc(p.n || 'аноним')}">подробнее</button>
+    <div class="pcard-detail" id="${did}" hidden>
+    <div class="metrics">${mets}</div>
+    <div class="sec-title">Коммуникативный стиль</div>
+    <div class="kv">
+      <div>Скорость: <b>${num(st.per_day || 0)}</b> сообщ./день</div>
+      <div>Вопросы: <b>${pct(st.questions || 0)}</b></div>
+      <div>Короткие (&lt;10 слов): <b>${pct(st.short_share || 0)}</b></div>
+      <div>Токсичность: <b>${permille(st.toxicity)}</b></div>
+      <div>Языки: <b>${esc(Object.entries(p.langs || {}).map(x => x[0]+' '+x[1]).join(', ') || '—')}</b></div>
+      <div>Эмодзи (топ-3): <b>${emo || '—'}</b></div>
+    </div>
+    ${hours}
+    ${tgBlock(p)}
+    <div class="sec-title">BIG5 / OCEAN и HEXACO · базовый уровень от 5 000 слов</div>
+    <div class="radar">
+      <div><div class="radar-cap">BIG5 / OCEAN</div>
+        ${polyRadar(p.b || {}, ['O','C','E','A','N'], BIG)}
+        ${scoreBars(p.b || {}, p.b_ci, BIG)}</div>
+      <div><div class="radar-cap">HEXACO</div>
+        ${polyRadar(p.hex || {}, ['H','E','X','A','C','O'], HEXN)}
+        ${scoreBars(p.hex || {}, p.hex_ci, HEXN)}</div>
+    </div>
+    <div class="note">ДИ — приблизительный 95% интервал по числу маркеров; баллы относительные
+      внутри чата, не баллы опросника.</div>
+    ${mid}${high}
+    <div class="sec-title">Тематический профиль и эмоциональная дуга</div>
+    <div class="chips">${tp || '<span class="note">—</span>'}</div>
+    <div class="kv">
+      <div>Форма дуги: <b>${esc(p.arc_shape || '—')}</b></div>
+      <div>Тон: <b>${num(se.score || 0)}</b></div>
+      <div>Позитив/негатив: <b>${se.pos || 0}/${se.neg || 0}</b></div>
+      <div>Эмоции: <b>${emoWords || '—'}</b></div>
+    </div>
+    <div class="chips">${arcVals}</div>
+    <div class="sec-title">Стилометрия и маркеры</div>
+    ${stylBlock}
+    ${radarBlock}
+    ${(p.contradictions || []).length ? `<div class="sec-title">Противоречия</div>
+      <ul class="clean contr">${p.contradictions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${p.beliefs ? `<div class="beliefs"><b>Убеждения <span class="note">(реконструкция по тексту)</span></b>
+      <p>${esc(p.beliefs)}</p></div>` : ''}
+    <div class="howto"><div class="sec-title">Как начинать разговор</div>
+      <p class="howtext">${howText || '—'}</p>
+      ${p.cluster ? `<div class="cluster-tip">
+        <b>${esc(p.cluster.code || p.cluster.id)} · ${esc(p.cluster.name)}</b>
+        <span class="ctext">${esc(p.cluster.brief)}</span>
+        <span class="axes">${esc(p.cluster.note || '')} · ${fmt(p.cluster.words)} слов ·
+          группа: ${fmt(p.cluster.size)} чел. · уверенность: ${esc(p.cluster.confidence)}</span>
+        <span class="ctext" style="margin-top:5px">Рекомендация: ${esc(p.cluster.rec || '')}</span>
+        ${(p.cluster.reasons || []).length ? `<span class="axes">${esc(p.cluster.reasons.join('; '))}</span>` : ''}
+      </div>` : ''}
+    </div>
+    <details class="always-block"><summary>Уверенность и ограничения</summary>
+      <div class="limits">Уверенность: <b>${esc(p.confidence || '—')}</b>.</div>
+      <ul class="limits">${(p.limitations || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="limits">Отброшено при очистке: ${esc(JSON.stringify(p.clean || {}))}</div>
+    </details>
+    <div class="always-block"><b>Частые слова и активность по часам</b>
+      <div style="margin-top:8px">${words}</div>${spark(p.h)}</div>
+    </div>
+  </article>`;
+}
+function renderMmpi(){
+  const rows = P.filter(p=>p.pr).sort((a,b)=>(b.ag+b.sw)-(a.ag+a.sw));
+  if (!rows.length) {
+    document.querySelector('#mmpiTable tbody').innerHTML =
+      '<tr><td colspan="6" class="note" style="white-space:normal">Нет участников, прошедших порог активности.</td></tr>';
+    return;
+  }
+  document.querySelector('#mmpiTable tbody').innerHTML = rows.map(p => `<tr>
+    <td>${esc(p.n || '—')}</td>
+    <td class="num">${num(p.sw)}</td><td class="num">${num(p.ag)}</td>
+    <td class="num">${num(p.ce)}</td><td class="num">${num(p.ng)}</td><td class="num">${num(p.hu)}</td>
+  </tr>`).join('');
+}
+
+function renderCards(){
+  const q = document.getElementById('qp').value.trim().toLowerCase();
+  const prof = P.filter(p => p.pr && (!q || (p.n||'').toLowerCase().includes(q) ||
+    String(p.id).includes(q) || (p.cluster && (p.cluster.name||'').toLowerCase().includes(q))));
+  document.getElementById('cards').innerHTML = prof.map(card).join('') ||
+    `<div class="card"><p class="note">` + (
+      C.n_authors <= 2
+        ? 'Это канал, а не чат: портреты участников не строятся.'
+        : 'Профиль не выводится, пока не набрано 5000 слов и доля длинных сообщений ≥ 20%. ' +
+          'Авторы ниже порога скрыты полностью.'
+    ) + `</p></div>`;
+  document.getElementById('cntProf').textContent =
+    `${prof.length} из ${P.filter(p=>p.pr).length} портретов`;
+}
+document.getElementById('qp').addEventListener('input', renderCards);
+
+/* ---------- как начинать ---------- */
+function renderHowto(){
+  document.getElementById('howGeneral').innerHTML = `<ul class="clean">
+    <li><b>Сначала месяц чтения, потом сообщение.</b> В таком чате новичка проверяют на
+        «свой / не свой», и первое же сообщение с офером закрывает дверь.</li>
+    <li><b>Вход — через тему человека.</b> Найдите, о чём он пишет чаще всего, и ответьте
+        по существу. Не «здравствуйте, я по делу», а содержательная реплика в ветку.</li>
+    <li><b>Три-пять содержательных обменов</b> — и только потом личка. В личке сразу
+        обозначьте, кто вы и зачем, без «можно вопрос».</li>
+    <li><b>Конкретика вместо комплиментов.</b> Эта аудитория считывает общие слова как
+        демагогию: цифры, ссылка, пример работают лучше.</li>
+    <li><b>Правила чата соблюдать буквально:</b> любая реклама и ссылки запрещены,
+        за это банят без разговоров.</li></ul>`;
+  document.getElementById('howDont').innerHTML = `<ul class="clean">
+    <li>Не давить на патриотизм и национальный вопрос — это самый быстрый способ
+        получить агрессию в ответ.</li>
+    <li>Не спорить о фактах без источника: спор здесь — спорт, а не поиск истины.</li>
+    <li>Не использовать «психологический портрет» как рычаг. Это этическая граница,
+        и она же практическая: люди чувствуют манипуляцию.</li>
+    <li>Не рассылать одинаковые сообщения — модерация ловит это мгновенно.</li>
+    <li>Не обещать быстрых денег: тема «развода» в этом чате отработана на уровне рефлекса.</li></ul>`;
+  const prof = P.filter(p => p.pr);
+  document.getElementById('howList').innerHTML = prof.map(p => `<details>
+    <summary><b>${esc(p.n || 'аноним')}</b> — ${p.cluster ? `${esc(p.cluster.code)} ·
+      ${esc(p.cluster.name)}` : esc(p.ar || '')} · ${p.c} сообщ. ·
+      ${esc(p.tp.map(t=>t[0]).join(', '))}</summary>
+    <p class="small" style="margin:6px 0">${p.how.map(h=>esc(h)).join('. ')}.</p>
+    ${p.cluster ? `<div class="note" style="margin-top:6px">
+      <b>Кластер ${esc(p.cluster.code)} · ${esc(p.cluster.name)}:</b> ${esc(p.cluster.brief)}</div>` : ''}
+    <div class="note">Темы: ${esc(p.tp.map(t=>t[0]+' '+pct(t[1])).join(' · '))}</div>
+  </details>`).join('');
+}
+
+function renderBiz(){
+  const keys = ['Экономика и санкции','Технологии и ИИ','Быт, ЖКХ, газ'];
+  const scored = P.filter(p => p.pr).map(p => {
+    const v = p.tp.filter(t => keys.includes(t[0])).reduce((a,t)=>a+t[1],0);
+    return {p, v};
+  }).sort((a,b)=>b.v-a.v).slice(0,5);
+  document.getElementById('biz').innerHTML = `<p class="muted small">
+    Чат новостной и политический: деловых тем здесь почти нет, и «бизнес-контакт» — скорее
+    исключение. Если задача всё же про контакт, начинать стоит с тех, у кого заметна
+    практическая повестка — экономика, технологии, быт и ЖКХ.</p>
+    <ul class="clean">` + scored.map(x =>
+      `<li><b>${esc(x.p.n || 'аноним')}</b> — ${x.v}% сообщений в практических темах
+       (${esc(x.p.tp.filter(t=>keys.includes(t[0])).map(t=>t[0]).join(', ') || '—')}),
+       ${x.p.c} сообщ., медиана ${num(x.p.m)} симв.</li>`).join('') + `</ul>
+    <p class="note">Это не рекомендация «идти к человеку с предложением»: сначала содержание,
+    потом личка, и только если человек сам проявил интерес к теме.</p>`;
+}
+
+/* ---------- семантика ---------- */
+function netSVG(net) {
+  const W = 720, H = 430, cx = 360, cy = 205, R = 152;
+  const nodes = net.nodes || [], edges = net.edges || [];
+  if (!nodes.length) return '<p class="note">Мало данных для сети.</p>';
+  const pos = {};
+  nodes.forEach((nd, i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length;
+    pos[nd.w] = [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+  });
+  const maxE = Math.max(...edges.map(e => e.n), 1);
+  const maxN = Math.max(...nodes.map(n => n.n), 1);
+  let g = '';
+  edges.forEach(e => {
+    const a = pos[e.a], b = pos[e.b];
+    if (!a || !b) return;
+    g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--acc)"
+      stroke-opacity="${(0.08 + 0.5 * e.n / maxE).toFixed(2)}"
+      stroke-width="${(1 + 2 * e.n / maxE).toFixed(1)}"><title>${esc(e.a)} + ${esc(e.b)}: ${e.n}</title></line>`;
+  });
+  nodes.forEach(nd => {
+    const [x, y] = pos[nd.w];
+    const r = 5 + 9 * nd.n / maxN;
+    const anchor = x > cx ? 'start' : 'end';
+    g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="var(--chart)" opacity=".85">
+      <title>${esc(nd.w)}: ${nd.n} сообщений</title></circle>`;
+    g += `<text x="${(x + (x > cx ? 11 : -11)).toFixed(1)}" y="${(y + 4).toFixed(1)}"
+      text-anchor="${anchor}" class="axis" style="font-size:12px">${esc(nd.w)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+function renderSemantics() {
+  const el = id => document.getElementById(id);
+  if (!SEM) {
+    el('semTerms').innerHTML = '<p class="note">В этом чате слишком мало сообщений для семантики.</p>';
+    ['semColloc', 'semEmo', 'semClusters', 'semNet', 'semFields'].forEach(i => el(i).innerHTML = '');
+    return;
+  }
+  el('semTerms').innerHTML = SEM.terms.map(t =>
+    `<span class="chip" title="встречается в ${t.n} сообщениях"><b>${esc(t.w)}</b> ${t.n}</span>`).join('');
+
+  el('semColloc').innerHTML = SEM.collocations.length
+    ? `<table><thead><tr><th>Связка</th><th class="num">Раз</th><th class="num">PMI</th></tr></thead><tbody>` +
+      SEM.collocations.map(c => `<tr><td>${esc(c.a)} + ${esc(c.b)}</td>
+        <td class="num">${c.n}</td><td class="num">${num(c.pmi)}</td></tr>`).join('') + '</tbody></table>'
+    : '<p class="note">Пока нет устойчивых пар.</p>';
+
+  const emo = SEM.emotions || {};
+  const labels = {humor: 'Смех и ирония', hope: 'Надежда', anger: 'Злость', anx: 'Тревога',
+                  swear: 'Мат', neg: 'Отрицания'};
+  el('semEmo').innerHTML = `<div class="b5">` + Object.keys(labels).map(k => {
+    const v = emo[k] || 0, w = Math.min(100, v / 0.6);
+    return `<div class="row"><span class="muted">${labels[k]}</span>
+      <span class="track"><span class="fill" style="width:${w}%"></span></span>
+      <span class="num">${num(v)}</span></div>`;
+  }).join('') + `</div>`;
+
+  el('semClusters').innerHTML = SEM.clusters.length
+    ? `<div class="grid">` + SEM.clusters.map(c => `<div class="semcol">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
+          <b>${c.terms.slice(0, 3).map(esc).join(' · ')}</b>
+          <span class="note">${pct1(c.share)} · ${c.n}</span></div>
+        <div class="track" style="margin:8px 0"><div class="fill" style="width:${c.share}%"></div></div>
+        <div class="quote" style="margin:0">«${esc(c.sample)}»</div></div>`).join('') + `</div>`
+    : '<p class="note">Слишком мало текста для кластеризации.</p>';
+
+  el('semNet').innerHTML = netSVG(SEM.net || {});
+
+  el('semFields').innerHTML = SEM.fields && SEM.fields.length
+    ? hbars(SEM.fields.map(f => ({l: f.t, v: f.pct})))
+    : '<p class="note">Нет данных.</p>';
+}
+
+/* ---------- инсайты ---------- */
+function renderInsights(){
+  const items = (CHATS[CH] && CHATS[CH].insights) || [];
+  document.getElementById('insightCards').innerHTML = items.length
+    ? items.map(i => `<article class="pcard insight">
+        <h3>${esc(i.t)}</h3>
+        <div class="ival">${esc(i.v)}</div>
+        <p>${esc(i.d)}</p></article>`).join('')
+    : '<div class="card"><p class="note">Для этого чата пока мало данных: инсайты появятся, ' +
+      'когда наберётся больше сообщений и участников.</p></div>';
+}
+
+/* ---------- связи ---------- */
+function peopleNetSVG(net){
+  const W=760,H=440,cx=380,cy=215,R=158;
+  const nodes=net.nodes||[], edges=net.edges||[];
+  if(!nodes.length) return '<p class="note">Нет упоминаний и совместной активности для построения сети.</p>';
+  const pos={};
+  nodes.forEach((nd,i)=>{
+    const a=-Math.PI/2+i*2*Math.PI/nodes.length;
+    pos[nd.id]=[cx+R*Math.cos(a),cy+R*Math.sin(a)];
+  });
+  const maxE=Math.max(...edges.map(e=>e.w),1);
+  const maxS=Math.max(...nodes.map(n=>n.score||n.size),1);
+  let g='';
+  edges.forEach(e=>{
+    const a=pos[e.a],b=pos[e.b]; if(!a||!b) return;
+    g+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"
+      stroke="var(--acc)" stroke-opacity="${(0.08+0.55*e.w/maxE).toFixed(2)}"
+      stroke-width="${(1+2.5*e.w/maxE).toFixed(1)}"><title>${fmt(e.w)} связей</title></line>`;
+  });
+  nodes.forEach(nd=>{
+    const [x,y]=pos[nd.id], r=6+11*(nd.score||0)/maxS;
+    const nm=String(nd.n||'').length>18?String(nd.n).slice(0,17)+'…':(nd.n||'');
+    const anchor=x>cx?'start':'end';
+    g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"
+      fill="var(--chart)" opacity=".85"><title>${esc(nd.n)}: ${fmt(nd.score||0)}</title></circle>`;
+    g+=`<text x="${(x+(x>cx?12:-12)).toFixed(1)}" y="${(y+4).toFixed(1)}"
+      text-anchor="${anchor}" class="axis" style="font-size:12px">${esc(nm)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+function renderNetwork(){
+  const N=S.network||{};
+  document.getElementById('netGraph').innerHTML=peopleNetSVG(N);
+  document.getElementById('netReplyNote').textContent = N.reply_edges
+    ? `Reply-связей: ${N.reply_edges}.`
+    : 'Reply-полей в файле нет: используются упоминания и совместная активность.';
+  const leaders=N.leaders||[];
+  const showMentions = leaders.some(l => (l.mentions||0) > 0);
+  const showReplies = leaders.some(l => (l.replies||0) > 0);
+  document.getElementById('netLeaders').innerHTML = leaders.length
+    ? `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Автор</th>
+       ${showReplies ? '<th class="num">Реплики</th>' : ''}
+       ${showMentions ? '<th class="num">Упом.</th>' : ''}<th class="num">Связи</th>
+       <th class="num">Оценка</th></tr></thead><tbody>` + leaders.map((l,i)=>`<tr>
+        <td class="num">${i+1}</td><td>${nameLink(l)}
+          ${l.cluster?` <span class="badge cl" style="${clBadgeStyle(l.cluster.id)}" title="${esc(l.cluster.name)}">${esc(l.cluster.code || l.cluster.id)}</span>`:''}</td>
+        ${showReplies ? `<td class="num">${l.replies||0}</td>` : ''}
+        ${showMentions ? `<td class="num">${l.mentions}</td>` : ''}
+        <td class="num">${l.degree}</td>
+        <td class="num">${num(l.score)}</td></tr>`).join('') + `</tbody></table></div>`
+    : '<p class="note">Лидеры не определились: мало упоминаний и связей.</p>';
+
+  const groups=N.groups||[];
+  document.getElementById('netGroups').innerHTML = groups.length
+    ? groups.map((g,i)=>`<div class="grp"><b>Группа ${i+1} · ${g.size} чел.</b>
+        ${(g.topics||[]).length ? `<div class="note" style="margin-top:4px">Темы: ${esc(g.topics.join(' · '))}</div>` : ''}
+        <div class="members">${g.members.map(m=>`<span class="chip">${nameLink(m)}</span>`).join('')}</div>
+      </div>`).join('')
+    : '<p class="note">Устойчивых группировок не видно.</p>';
+
+  const K=S.coordination||{};
+  let h=`<div class="metrics">
+    <div><div class="v">${pct(K.dup_share||0)}</div><div class="l">копипаста</div></div>
+    <div><div class="v">${(K.groups||[]).length}</div><div class="l">повторяющихся блоков</div></div>
+    <div><div class="v">${(K.suspicious||[]).length}</div><div class="l">подозрительных профилей</div></div>
+    <div><div class="v">${(K.bursts||[]).length}</div><div class="l">синхронных всплесков</div></div>
+  </div>`;
+  if((K.groups||[]).length) {
+    h+='<h3 style="margin-top:12px">Повторяющиеся тексты</h3>';
+    h+=K.groups.slice(0,4).map(g=>`<div class="grp"><b>${g.n} сообщений · ${g.authors} авторов</b>
+      <div class="quote">${esc(g.text)}</div><div class="note">${esc(g.first)} — ${esc(g.last)}</div></div>`).join('');
+  }
+  if((K.suspicious||[]).length) {
+    h+=`<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Автор</th>
+      <th class="num">Балл</th><th class="num">Копипаста</th><th>Причины</th></tr></thead><tbody>` +
+      K.suspicious.slice(0,8).map(x=>`<tr><td>${nameLink(x)}</td>
+        <td class="num">${num(x.score)}</td><td class="num">${pct(x.dup_share)}</td>
+        <td class="note" style="white-space:normal">${esc((x.reasons||[]).join(' · ')||'—')}</td></tr>`).join('') +
+      '</tbody></table></div>';
+  }
+  if((K.bursts||[]).length) {
+    h+='<div class="note" style="margin-top:10px">Всплески копипасты: ' +
+      K.bursts.slice(0,4).map(b=>`${esc(b.time)} (${b.n})`).join(' · ') + '.</div>';
+  }
+  if(!(K.groups||[]).length && !(K.suspicious||[]).length) {
+    h+='<p class="note">Явной копипасты и синхронных всплесков не найдено.</p>';
+  }
+  document.getElementById('netCoord').innerHTML=h;
+}
+
+/* ---------- качество ---------- */
+function metricRow(label, value, unit='%'){
+  const v = Math.round(Number(value) * 10) / 10;
+  return `<div class="row"><span class="muted">${label}</span>
+    <span class="track"><span class="fill" style="width:${Math.min(100,Math.max(0,v))}%"></span></span>
+    <span class="num">${num(v)}${unit}</span></div>`;
+}
+
+function renderQuality(){
+  const L=S.liveliness||{};
+  document.getElementById('qLive').innerHTML = L.score == null
+    ? '<p class="note">Недостаточно данных.</p>'
+    : `<div class="metrics">
+        <div><div class="v">${L.score}</div><div class="l">живость</div></div>
+        <div><div class="v">${num(L.msgs_day)}</div><div class="l">сообщений в день</div></div>
+        <div><div class="v">${num(L.authors_day)}</div><div class="l">авторов в день</div></div>
+        <div><div class="v">${fmt(L.episodes)}</div><div class="l">эпизодов</div></div>
+       </div>
+       <div class="b5" style="margin-top:12px">
+         ${metricRow('Вопросы', C.style.q)}
+         ${metricRow('Новые авторы во 2-й половине', Math.min(100, (L.new_second||0)/Math.max(C.n_authors,1)*100))}
+       </div>
+       <div class="note" style="margin-top:8px">Реакция в основном чате: ${L.median_rt == null ? '—' : (L.median_rt < 1 ? '<1' : num(L.median_rt))+' мин'} ·
+       выгорание — это снижение активности, не диагноз.</div>
+       ${(L.burnout||[]).length ? '<h3 style="margin-top:14px">Остывание активных</h3><ul class="clean">' +
+         L.burnout.slice(0,6).map(b=>`<li>${nameLink(b)} — активность −${b.decline}% во второй половине,
+           последнее сообщение ${b.last_gap} дн. назад</li>`).join('') + '</ul>' : ''}`;
+
+  const A=(S.literacy||{}).all;
+  document.getElementById('qLit').innerHTML = !A
+    ? '<p class="note">Недостаточно данных.</p>'
+    : `<div class="metrics"><div><div class="v">${A.score}</div><div class="l">формальный балл</div></div>
+        <div><div class="v">${pct(A.sentence)}</div><div class="l">с пунктуацией</div></div>
+        <div><div class="v">${pct(A.caps)}</div><div class="l">с заглавной</div></div>
+        <div><div class="v">${pct(A.short)}</div><div class="l">очень коротких</div></div></div>
+       <div class="b5" style="margin-top:12px">
+         ${metricRow('Пробел перед знаком', A.space_before)}
+         ${metricRow('Повторы букв', A.repeats)}
+         ${metricRow('Смешение алфавитов', A.mixed)}
+         ${metricRow('Слова без гласных', A.no_vowel)}
+       </div>
+       <p class="note" style="margin-top:8px">Это аккуратность письма, а не проверка орфографии.</p>`;
+
+  const E=S.sentiment||{};
+  const rows=(E.stance||[]).map(s=>`<tr><td>${esc(s.t)}</td><td class="num">${fmt(s.n)}</td>
+    <td>${esc(s.tone)}</td><td class="num">${pct(s.pos)}</td><td class="num">${pct(s.neg)}</td></tr>`).join('');
+  const topics=(E.topics||[]).map(s=>`<tr><td>${esc(s.t)}</td><td class="num">${fmt(s.n)}</td>
+    <td>${esc(s.tone)}</td><td class="num">${pct(s.pos)}</td><td class="num">${pct(s.neg)}</td></tr>`).join('');
+  document.getElementById('qSent').innerHTML = E.score == null
+    ? '<p class="note">Недостаточно данных.</p>'
+    : `<div class="b5">
+        ${metricRow('Позитив', E.pos)}
+        ${metricRow('Нейтрально', E.neutral)}
+        ${metricRow('Негатив', E.neg)}
+       </div>
+       <div class="grid" style="margin-top:12px">
+         <div><h3>К ключевым темам</h3><div style="overflow-x:auto"><table>
+           <thead><tr><th>Тема</th><th class="num">Упом.</th><th>Тон</th><th class="num">+</th><th class="num">−</th></tr></thead>
+           <tbody>${rows || '<tr><td colspan="5" class="note">Нет данных.</td></tr>'}</tbody></table></div></div>
+         <div><h3>Тональность тем</h3><div style="overflow-x:auto"><table>
+           <thead><tr><th>Тема</th><th class="num">Сообщ.</th><th>Тон</th><th class="num">+</th><th class="num">−</th></tr></thead>
+           <tbody>${topics || '<tr><td colspan="5" class="note">Нет данных.</td></tr>'}</tbody></table></div></div>
+       </div>`;
+
+  const Q=S.quality||{};
+  document.getElementById('qDisc').innerHTML = Q.score == null
+    ? '<p class="note">Недостаточно данных.</p>'
+    : `<div class="metrics">
+        <div><div class="v">${Q.score}</div><div class="l">качество</div></div>
+        <div><div class="v">${pct(Q.answer_rate)}</div><div class="l">реакция на вопрос</div></div>
+        <div><div class="v">${pct(Q.monologue)}</div><div class="l">монологи</div></div>
+        <div><div class="v">${pct(Q.evidence)}</div><div class="l">аргументы/ссылки</div></div>
+       </div>
+       <div class="b5" style="margin-top:12px">
+         ${metricRow('Вопросы', Q.questions)}
+         ${metricRow('Ссылки', Q.links)}
+         ${metricRow('CAPS', Q.caps)}
+       </div>`;
+  const weak=Q.weak||[];
+  document.getElementById('qWeak').innerHTML = weak.length
+    ? weak.map(w=>`<div class="grp"><b>${esc(w.t)}</b><span class="risk">риск ${w.risk}</span>
+        <div class="note" style="margin-top:5px">${esc((w.why||[]).join(' · ')||'—')}</div>
+        <div class="note">негатив ${pct(w.neg)} · категоричность ${pct(w.cert)} · аргументы ${pct(w.evidence)}</div>
+      </div>`).join('')
+    : '<p class="note">Явных уязвимых тем не найдено.</p>';
+}
+
+/* ---------- лингвистический блок ---------- */
+function renderLing(){
+  if (!L || !L.corpus) {
+    document.getElementById('lingCorpus').textContent = 'Нет данных.';
+    return;
+  }
+  const c = L.corpus, sy = L.stylometry || {}, rd = L.readability || {};
+  const unused = Object.entries(c.unused || {}).map(([k,v]) =>
+    `${esc(k)} ${v}`).join(' · ') || '—';
+  document.getElementById('lingCorpus').innerHTML = `<div class="kv">
+    <div>Сообщений после очистки: <b>${fmt(c.messages)}</b></div>
+    <div>Слов: <b>${fmt(c.words)}</b></div>
+    <div>Языки: <b>${esc(Object.entries(c.languages || {}).map(x => x[0]+' '+fmt(x[1])).join(', ') || '—')}</b></div>
+    <div>Отброшено: <b>${unused}</b></div>
+    <div>Эмодзи (топ-10): <b>${(L.emoji_top||[]).map(e => esc(e[0])+' '+e[1]).join(' · ') || '—'}</b></div>
+  </div>`;
+  document.getElementById('lingRead').innerHTML = `<div class="kv">
+    <div>Индекс читаемости: <b>${rd.score ?? '—'} (${esc(rd.label || '—')})</b></div>
+    <div>Слов в предложении: <b>${num(rd.words_per_sentence || 0)}</b></div>
+    <div>Слогов на слово: <b>${num(rd.syllables_per_word || 0)}</b></div>
+  </div>`;
+  document.getElementById('lingStyle').innerHTML = `<div class="kv">
+    <div>Ср. длина предложения: <b>${num(sy.sentence_len || 0)}</b></div>
+    <div>Медиана длины: <b>${num(sy.sentence_len_median || 0)}</b></div>
+    <div>TTR: <b>${num(sy.ttr || 0)}</b> · MATTR-50: <b>${num(sy.mattr50 || 0)}</b></div>
+    <div>Вопросы: <b>${pct(sy.questions_pct || 0)}</b></div>
+    <div>Мат: <b>${num(sy.profanity_per_1000 || 0)}</b> ‰</div>
+    <div>Агрессия: <b>${num(sy.aggression_per_1000 || 0)}</b> ‰</div>
+    <div>Хеджирование: <b>${num(sy.hedging_per_1000 || 0)}</b> ‰</div>
+  </div>`;
+  const liwc = L.liwc || {};
+  const topLiwc = Object.entries(liwc).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('lingLiwc').innerHTML = `<div class="score-grid">` +
+    topLiwc.map(([k,v]) => `<div class="score-box"><h4>${esc(k)}</h4>
+      <div class="score-row"><span>плотность</span>
+        <span class="track"><span class="fill" style="width:${Math.min(100,v/60*100)}%"></span></span>
+        <span class="num">${num(v)}</span><span class="ci">‰</span></div></div>`).join('') + `</div>`;
+  const se = L.sentiment || {};
+  const byLang = Object.entries(se.by_language || {}).map(([lang,v]) =>
+    `<div class="score-box"><h4>${esc(lang)} · ${fmt(v.messages)} сообщ.</h4>
+      <div class="score-row"><span>позитив</span><span class="track">
+        <span class="fill" style="width:${v.positive_pct}%"></span></span>
+        <span class="num">${pct(v.positive_pct)}</span><span class="ci"></span></div>
+      <div class="score-row"><span>негатив</span><span class="track">
+        <span class="fill" style="width:${v.negative_pct}%"></span></span>
+        <span class="num">${pct(v.negative_pct)}</span><span class="ci"></span></div>
+      <div class="note">Эмоции: ${esc(Object.entries(v.emotions||{}).map(x=>x[0]+' '+x[1]).join(', ') || '—')}</div>
+    </div>`).join('');
+  document.getElementById('lingSent').innerHTML = `<div class="kv">
+    <div>Позитивных сообщений: <b>${pct(se.positive_messages || 0)}</b></div>
+    <div>Негативных: <b>${pct(se.negative_messages || 0)}</b></div>
+    <div>Нейтральных: <b>${pct(se.neutral_messages || 0)}</b></div>
+  </div><div class="chips">${Object.entries(se.emotions || {}).map(([k,v]) =>
+    `<span class="chip">${esc(k)} · ${v}</span>`).join('')}</div>
+    <div class="sec-title">По языкам</div><div class="score-grid">${byLang || '<div class="note">—</div>'}</div>`;
+  const tp = L.topics || {};
+  document.getElementById('lingTopics').innerHTML = `<p class="note">Метод: ${esc(tp.method || '—')}</p>` +
+    (tp.topics || []).map(t => `<div class="score-row"><span>${esc(t.t)}</span>
+      <span class="track"><span class="fill" style="width:${t.share}%"></span></span>
+      <span class="num">${pct(t.share)}</span><span class="ci"></span></div>`).join('');
+  document.getElementById('lingNer').innerHTML = (L.ner || []).length
+    ? `<div class="chips">${L.ner.map(e => `<span class="chip" title="${esc(e.type)}">${esc(e.t)} · ${e.n} · ${esc(e.type)}</span>`).join('')}</div>`
+    : '<p class="note">Сущностей не найдено.</p>';
+}
+
+/* ---------- система оценки текста (semantic) ---------- */
+const SEMANTIC_SYSTEMS = [
+  ['Сегментация', 'Текст режется на сообщения и предложения; длинные сообщения отделяются от коротких, которые идут только в метрики стиля.'],
+  ['Temperature (valence / heat)', 'Словарная тональность: доля позитивных и негативных сообщений, двигатель эмоциональной дуги. Heat — плотность эмоциональной лексики на 1000 слов.'],
+  ['Theme graph', 'LDA (sklearn) по словам с откатом на словарные темы; связи тем с участниками и кластерами.'],
+  ['NER', 'Эвристический справочник стран, городов, организаций, событий плюс капитализованные упоминания.'],
+  ['Speech acts', 'Вопросы, просьбы, обещания и приказы по лексическим шаблонам; агрегат в прагматике профиля (>=20k слов).'],
+  ['Argumentation', 'Маркеры причинности, хеджирования и уверенности; доля аргументированных сообщений в инсайтах.'],
+  ['Linguistic metrics', 'LIWC/Empath-категории, читаемость, TTR/MATTR, длина предложения, мат, эмодзи, вопросы.'],
+  ['Narrative', 'Эпизоды и связность повествования по разрывам во времени и темам.'],
+  ['Pragmatics', 'Речевые акты и стратегии общения: просьбы, обещания, приказы, вопросы, хеджирование.'],
+  ['Hedging / confidence', 'Маркеры неопределённости и категоричности, отдельно в стилометрии и прагматике.'],
+  ['Emotional arc', 'Недельная динамика тональности по длинным сообщениям с формой кривой (ровная, восходящая, нисходящая, U-образная).'],
+  ['Contradictions', 'Смена знака тональности между половинами периода и сочетание категоричности с хеджированием.'],
+];
+function renderSystem(){
+  document.getElementById('systemList').innerHTML = SEMANTIC_SYSTEMS.map(s =>
+    `<li><b>${esc(s[0])}.</b> ${esc(s[1])}</li>`).join('');
+  const map = [
+    ['Сегментация и лингвистические метрики', 'вкладка «Лингвистика» и карточки'],
+    ['Temperature, эмоциональная дуга, противоречия', 'карточка: BLOCK «Тематический профиль и эмоциональная дуга» и «Противоречия»'],
+    ['Theme graph и NER', 'вкладки «Темы» и «Лингвистика», карточки с темами'],
+    ['Speech acts и прагматика', 'карточка level 3 «Прагматика»'],
+    ['Hedging / confidence', 'стилометрия карточки и прагматика level 3'],
+    ['Narrative', 'вкладки «Обзор» и «Инсайты» (эпизоды)'],
+    ['Argumentation', 'вкладка «Качество дискуссии» и речевые маркеры в карточке'],
+  ];
+  document.getElementById('systemMap').innerHTML = `<div class="kv">` +
+    map.map(m => `<div><b>${esc(m[0])}</b><br>${esc(m[1])}</div>`).join('') + `</div>`;
+}
+
+/* ---------- методология ---------- */
+function renderMethod(){
+  document.getElementById('method').innerHTML = `<ul class="clean">
+    <li><b>Корпус.</b> ${fmt(C.n_user)} сообщений участников из файла чата.
+        Автор определяется по ID, имя — последнее видимое в файле. Сбор продолжается
+        вглубь, если профилей меньше пяти.</li>
+    <li><b>Время.</b> Метки в файле — UTC (Telegram отдаёт UTC). Эпизод — разрыв более 30 минут.</li>
+    <li><b>Темы.</b> 12 словарей ключевых слов, мульти-лейбл: одно сообщение может попасть
+        в несколько тем, поэтому сумма долей больше 100%.</li>
+    <li><b>Порог активности.</b> Из ${fmt(C.n_authors)} авторов топ-10% — это ${C.top_k} человек.
+        В таблицу попадают только те, у кого за всё время сбора ≥ 200 сообщений и ≥ 5000 слов:
+        сейчас это ${fmt(C.qualified || 0)} человек. Остальные ${fmt(C.hidden || 0)} из топ-10%
+        хранятся в данных и появятся с пометкой «новый», когда доберут объём.
+        Счётчики копятся по дням, поэтому повторные сборы не удваивают, а перезаписывают день.</li>
+    <li><b>Пороги профиля.</b> Профиль не выводится, пока не набрано 200 сообщений и 5000 слов после очистки
+        и доля длинных сообщений (≥20 слов или ≥4 предложения) не достигнет 20%.
+        Порог 10 000 слов открывает Dark Triad, Schwartz, MBTI-прокси, привязанность,
+        EQ и искажения; 20 000 — СМИЛ-подобную реконструкцию, прагматику и 16PF-прокси.
+        Авторы ниже порога полностью скрыты, без заглушек.</li>
+    <li><b>Очистка корпуса черт.</b> Удаляются дубликаты, пересланные, ссылки, стикеры,
+        команды ботов и сообщения короче 10 слов; регистр и эмодзи нормализуются,
+        языки ru/uk/en разделяются, шумовые дни-выбросы исключаются. Короткие сообщения
+        участвуют только в метриках стиля (частота, время, эмодзи, вопросы, токсичность).</li>
+    <li><b>Часы активности.</b> Два самых плотных часа подряд по UTC; в карточке — интервал
+        вида 17:00-19:00. Частые слова и активность по часам показываются всегда.</li>
+    <li><b>Инсайты.</b> Шесть ключевых показателей: концентрация внимания, порог активности,
+        пик и ночная активность, главная тема и крупнейший смысловой кластер.</li>
+    <li><b>Кластеры.</b> Шесть дихотомий: радикальность, конформность, агрессия,
+        догматизм, поляризация и влияние. Метка назначается только от 10 000 слов;
+        15–20 000 слов рекомендуется для влияния и поляризации, 25 000+ — идеальный объём.
+        При 5+ подходящих профилях баллы — z-score внутри чата, иначе используются
+        фиксированные якоря. Признаки: офлайн-лексиконы, стиль, метаданные Telegram и
+        психометрические прокси. Это эвристика, а не СМИЛ, тест или диагноз.</li>
+    <li><b>Связи.</b> Граф строится по reply-графу Telegram (если в файле есть MSG/REPLY),
+        @упоминаниям и совместной активности в пределах 10 минут. Старые файлы без
+        reply-полей используют только упоминания и совместную активность. Сообщества
+        ищутся по модульности, а не по принципу «все связаны».</li>
+    <li><b>Живость и выгорание.</b> Темп, авторы в день, эпизоды и сравнение активности
+        участников в первой и второй половине периода. «Выгорание» — снижение активности,
+        не психологический диагноз.</li>
+    <li><b>Грамотность.</b> Формальные маркеры: пунктуация, заглавные, пробелы перед знаками,
+        повторы букв, смешение алфавитов, слова без гласных. Это не проверка орфографии.</li>
+    <li><b>Координация и копипаста.</b> Нормализованные повторы текста, частота, ссылки,
+        CAPS и синхронные всплески. Признаки автоматизации, а не доказательство бота.</li>
+    <li><b>Тональность и stance.</b> Словарная тональность и отношение к темам по
+        положительным/отрицательным маркерам. Stance — прокси, а не политологический вывод.
+        Блок «Убеждения» в карточке — реконструкция по тексту в 3–5 предложениях.</li>
+    <li><b>Качество дискуссии.</b> Доля вопросов с реакцией, монологи, ссылки и аргументы.
+        «Уязвимые места» — темы с высокой эмоциональностью/категоричностью и низкой
+        доказательностью.</li>
+    <li><b>Big Five и HEXACO.</b> Не тест. Индексы собраны из лексических маркеров черт
+        по длинным сообщениям и нормированы 0–100 <i>внутри группы</i>. HEXACO добавляет
+        фактор Честность–смирение; Big Five N/E частично выводятся из HEXACO Emotionality
+        и eXtraversion. Для каждой шкалы показан приблизительный 95% доверительный интервал
+        по числу маркеров. Это относительный рейтинг, а не баллы опросника.</li>
+    <li><b>Лири.</b> Восемь октантов по маркерам доминирования и дружелюбия, нормированы
+        к максимуму человека. Показывают рисунок общения, а не черту личности.</li>
+    <li><b>СМИЛ-подобная реконструкция и 16PF.</b> Выводятся только от 20 000 слов.
+        Это описательные прокси по тексту: нет пунктов, норм и валидизации, поэтому
+        это не MMPI и не опросник 16PF. На малых объёмах шкалы не показываются.</li>
+    <li><b>Лингвистический блок.</b> Офлайн-словари LIWC/Empath для ru/uk/en, словарный
+        sentiment и эмоции с разбивкой по языкам, эвристический NER, Flesch-адаптация
+        читаемости, TTR/MATTR и LDA (sklearn) с откатом на словарные темы. Модели
+        transformers/sentiment для ru/uk не загружаются.</li>
+    <li><b>Семантика.</b> tf-idf по основам слов, устойчивые биграммы с PMI, k-means по
+        разреженным векторам, сеть совместной встречаемости. Технические обрывки,
+        URL, случайный набор букв и слова без гласных отбрасываются. Это описание
+        лексики, а не понимание смысла: иронию и контекст метод не различает.</li>
+  </ul>`;
+  document.getElementById('limits').innerHTML = `<ul class="clean">
+    <li><b>Один чат за весь период сбора.</b> Даже при пороге 5 000 слов профиль описывает
+        поведение в конкретном чате, а не человека вообще.</li>
+    <li><b>Публичный чат</b> — это сцена: люди играют роль, троллят, цитируют,
+        подстраиваются под аудиторию. Поведение здесь не равно поведению в жизни.</li>
+    <li><b>Ирония и сарказм</b> не детектируются словарями: часть «агрессии» — стендап.</li>
+    <li><b>Одна тема задаёт тон.</b> Портреты сильно зависят от того, что обсуждали
+        в этот период; в спокойный период они были бы другими.</li>
+    <li><b>Нет возраста, пола, образования, профессии</b> — все выводы о мотивах
+        (в том числе о «бизнес-интересе») остаются догадками.</li>
+    <li><b>Этика.</b> Согласия на обработку нет. Это публичные сообщения, но портреты
+        и рекомендации — чувствительная inference. Не публиковать, не использовать
+        для давления, не принимать по ним кадровые решения.</li>
+  </ul>`;
+}
+
+/* ---------- политические профили (результаты cluster_profiles.py) ---------- */
+let POL = null, POL_LOADING = null;
+const polValue = v => (v === null || v === undefined || v === '') ? '—' : String(v).replace('.', ',');
+const polPairs = obj => Object.entries(obj || {}).map(([k, v]) =>
+  `<div class="pol-kv"><span>${esc(k)}</span><b>${polValue(v)}</b></div>`).join('');
+
+function polCard(p) {
+  const axes = Object.entries(p.axes || {}).map(([k, v]) =>
+    `<div class="pol-axis"><span>${esc(k)}</span><b>${polValue(v)}</b></div>`).join('');
+  const cluster = p.cluster || 'без кластера';
+  return `<article class="pol-card">
+    <header>
+      <div><h3>${esc(p.name)}</h3>
+        <div class="note">${esc(p.telegram || 'Telegram не указан')} · ${fmt(p.words)} слов ·
+          ${fmt(p.msgs)} сообщ. · ${fmt(p.days)} дн.</div></div>
+      <div style="text-align:right"><span class="badge cl">${esc(cluster)}</span>
+        <div class="note" style="margin-top:5px">${p.cluster_size ? fmt(p.cluster_size) + ' в кластере' : ''}</div></div>
+    </header>
+    <div class="pol-axes">${axes}</div>
+    <details class="pol-report"><summary>Психометрия и активность</summary>
+      <div class="pol-grid">
+        <div class="pol-box"><h4>Психометрия</h4>${polPairs(p.psych)}</div>
+        <div class="pol-box"><h4>Активность</h4>${polPairs(p.activity)}</div>
+      </div></details>
+    <details class="pol-report"><summary>Полный текст анализа</summary>
+      <pre class="pol-md">${esc(p.report || 'Текст отчёта не найден.')}</pre></details>
+  </article>`;
+}
+
+function renderPolitical() {
+  if (!POL) return;
+  const q = (document.getElementById('polQ').value || '').trim().toLowerCase();
+  const rows = (POL.profiles || []).filter(p =>
+    !q || [p.name, p.telegram, p.cluster].join(' ').toLowerCase().includes(q));
+  document.getElementById('polCount').textContent = `${fmt(rows.length)} из ${fmt(POL.total)}`;
+  document.getElementById('polList').innerHTML = rows.length
+    ? rows.map(polCard).join('')
+    : '<div class="note">Под фильтр не попало ни одного профиля.</div>';
+}
+
+function loadPolitical() {
+  if (POL || POL_LOADING) return POL_LOADING;
+  const status = document.getElementById('polStatus');
+  status.textContent = 'Загружаю результаты…';
+  POL_LOADING = fetch('/api/political-profiles')
+    .then(async r => {
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+      POL = d;
+      document.getElementById('polThreshold').textContent = fmt(d.threshold);
+      renderPolitical();
+      status.textContent = `Загружено ${fmt(d.total)} профилей · порог ${fmt(d.threshold)} слов`;
+    })
+    .catch(e => { status.textContent = 'Не удалось загрузить результаты: ' + e.message; })
+    .finally(() => { POL_LOADING = null; });
+  return POL_LOADING;
+}
+document.getElementById('polQ').addEventListener('input', renderPolitical);
+
+function renderAll(){
+  renderOverview(); renderInsights(); renderTime(); renderTopics(); renderLing();
+  renderSemantics(); renderNetwork(); renderQuality(); renderClusters();
+  renderTable(); renderCards(); renderMmpi(); renderHowto(); renderBiz();
+  renderMethod(); renderSystem();
+}
+document.getElementById('footer').textContent =
+  'Панель собрана автоматически из файлов папки data · обновлено ' + D.generated +
+  '. Один чат — один набор данных. Методы: частотный анализ, словарные маркеры, ' +
+  'tf-idf/PMI/кластеры, LIWC/LDA и лингвистика, прокси BIG5/HEXACO — интерпретационные, ' +
+  'не клинические. Персональные данные: не публиковать без замены имён и ID.';
+const params = new URLSearchParams(location.search);
+const want = params.get('chat');
+const startIdx = Math.max(0, CHATS.findIndex(c => c.name === want));
+selectChat(startIdx);
+// Повторить: дособрать новые сообщения и пересобрать анализ.
+const repeatBtn = document.getElementById('repeatBtn');
+const repeatMsg = document.getElementById('repeatMsg');
+let repeatTimer = null;
+async function repeatAnalysis() {
+  const ch = CHATS[CH];
+  if (!ch) return;
+  repeatBtn.disabled = true;
+  repeatBtn.textContent = 'Собираю…';
+  repeatMsg.textContent = 'Проверяю новые сообщения с момента последнего сбора…';
+  try {
+    const r = await fetch('/api/repeat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: ch.name})
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    repeatTimer = setInterval(async () => {
+      try {
+        const sr = await fetch('/api/status?id=' + encodeURIComponent(d.id));
+        const s = await sr.json();
+        if (!sr.ok) throw new Error(s.error || ('HTTP ' + sr.status));
+        if (s.state === 'running') {
+          const last = s.log && s.log.length ? s.log[s.log.length - 1] : 'Собираю…';
+          repeatMsg.textContent = last;
+          return;
+        }
+        clearInterval(repeatTimer);
+        repeatBtn.disabled = false;
+        repeatBtn.textContent = 'Повторить';
+        if (s.state === 'done') {
+          if (s.new_count > 0) {
+            repeatMsg.textContent = `Добавлено ${s.new_count} новых сообщений — обновляю панель…`;
+            setTimeout(() => location.reload(), 900);
+          } else {
+            repeatMsg.textContent = 'Новых сообщений с момента последнего сбора нет.';
+          }
+        } else {
+          repeatMsg.textContent = s.error || 'Не удалось повторить сбор.';
+        }
+      } catch (e) {
+        clearInterval(repeatTimer);
+        repeatBtn.disabled = false;
+        repeatBtn.textContent = 'Повторить';
+        repeatMsg.textContent = 'Сервер недоступен: ' + e.message;
+      }
+    }, 1200);
+  } catch (e) {
+    repeatBtn.disabled = false;
+    repeatBtn.textContent = 'Повторить';
+    repeatMsg.textContent = e.message;
+  }
+}
+repeatBtn.addEventListener('click', repeatAnalysis);
+
+const wantTab = params.get('tab');
+if (wantTab) {
+  const btn = tabsEl.querySelector(`button[data-tab="${wantTab}"]`);
+  if (btn) btn.click();
+}
+
+/* Детали профиля в отдельном окне: карточка остаётся короткой. */
+const profileModal = document.getElementById('profileModal');
+document.addEventListener('click', ev => {
+  const btn = ev.target.closest('.detail-btn');
+  if (!btn || !profileModal) return;
+  const src = document.getElementById(btn.dataset.detail);
+  if (!src) return;
+  document.getElementById('profileModalBody').innerHTML = src.innerHTML;
+  document.getElementById('profileModalTitle').textContent = btn.dataset.title || 'Профиль';
+  profileModal.showModal();
+});
+document.getElementById('profileModalClose').addEventListener('click', () => profileModal.close());
+profileModal.addEventListener('click', ev => {
+  if (ev.target === profileModal) profileModal.close();
+});
+</script>
+</body>
+</html>
