@@ -86,24 +86,9 @@ def drop_bot_accounts(chat):
     return chat
 
 
-def drop_extreme_profiles(chat):
-    """Скрыть профили, где >=2 черты BIG5/HEXACO равны 0 или 100."""
-    for p in chat.get("people") or []:
-        if not p.get("pr"):
-            continue
-        vals = list((p.get("b") or {}).values()) + list((p.get("hex") or {}).values())
-        if sum(1 for v in vals if v in (0, 100)) >= 2:
-            p.update({"pr": 0, "b": None, "b_ci": None, "hex": None,
-                      "hex_ci": None, "le": None, "ar": None, "how": [],
-                      "pt": "", "mbti": None, "cluster": None, "cl": None})
-    chat["n_profiled"] = sum(1 for p in chat.get("people") or [] if p.get("b"))
-    return chat
-
-
 def prepare_chat_for_output(chat):
     """Привести чат к виду для панели: фильтр ботов, свежие тексты, чистая этика."""
     chat = drop_bot_accounts(chat)
-    chat = drop_extreme_profiles(chat)
     for p in chat.get("people") or []:
         lim = p.get("limitations") or []
         p["limitations"] = [x for x in lim if "согласия на обработку" not in x.lower()
@@ -488,11 +473,6 @@ def finalize_profiles(people, authors):
         p["hex"] = {kk: round(hexa[kk][p["id"]]) for kk in "HEXACO"}
         p["hex_ci"] = {kk: psych.score_ci(p["hex"][kk], p["hex_hits"][kk])
                        for kk in "HEXACO"}
-        extremes = sum(1 for v in list(p["b"].values()) + list(p["hex"].values())
-                       if v in (0, 100))
-        if extremes >= 2:
-            no_profile(p)
-            continue
         octv = p.get("le") or {}
         mx_oct = max(octv.values()) if octv else 0
         mx_oct = mx_oct or 1
@@ -509,7 +489,6 @@ def finalize_profiles(people, authors):
                 "socio_full": f"{socio_name} ({socio_nick})",
             }
 
-    prof = [p for p in prof if p.get("pr")]
     # Шесть дихотомий: радикальность, конформность, агрессия, догматизм,
     # поляризация, влияние. Ниже 10 000 слов кластер не назначается.
     clusters.refresh(people)

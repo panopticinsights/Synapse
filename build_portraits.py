@@ -717,7 +717,7 @@ def collect(use_panel=False):
             if not chat:
                 continue
             meta = analysis.load_json(path.with_suffix(".meta.json"), {})
-            sources.append((analysis.drop_extreme_profiles(analysis.drop_bot_accounts(chat)), path.stem,
+            sources.append((analysis.drop_bot_accounts(chat), path.stem,
                             meta.get("title") or path.stem))
     for chat, name, title in sources:
         for p in chat.get("people", []):
