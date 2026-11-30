@@ -6,6 +6,7 @@
 """
 import argparse
 import csv
+import hmac
 import json
 import os
 import re
@@ -734,6 +735,25 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/auth/logout":
             self._auth_logout()
             return
+
+        if path == "/api/rebuild":
+            admin_token = os.getenv("ADMIN_TOKEN", "")
+            supplied = self.headers.get("X-Admin-Token", "")
+            if admin_token and hmac.compare_digest(supplied, admin_token):
+                try:
+                    payload = self._read_json()
+                except Exception as e:
+                    self._json({"error": str(e)}, 400)
+                    return
+                uid = payload.get("user_id")
+                if not uid:
+                    self._json({"error": "нужен user_id"}, 400)
+                    return
+                try:
+                    self._json(rebuild_workspace(uid))
+                except Exception as e:
+                    self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+                return
 
         user = self._require_api_user()
         if not user:
