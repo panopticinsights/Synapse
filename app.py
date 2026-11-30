@@ -615,6 +615,20 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------- GET
 
+    def do_HEAD(self):
+        """Health check Render использует HEAD — отвечаем как для GET, но без тела."""
+        path = urlparse(self.path).path
+        if path in ("/", "/index.html", "/product", "/product.html"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+        else:
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
     def do_GET(self):
         url = urlparse(self.path)
         path = url.path
