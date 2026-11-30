@@ -871,7 +871,6 @@ def main():
 
     if config.HOURLY_UPDATE:
         threading.Thread(target=scheduler_loop, daemon=True).start()
-    threading.Thread(target=rebuild_missing_panels, daemon=True).start()
 
     url = f"http://{config.HOST}:{port}/"
     print(f"Synapse: {url}")
