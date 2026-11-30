@@ -442,6 +442,36 @@ def scheduler_loop():
                 SCHED["users"].setdefault(uid, {})["error"] = f"{type(exc).__name__}: {exc}"
 
 
+def rebuild_workspace(uid):
+    """Пересобрать panel.html и portraits_panel.html из уже собранных файлов."""
+    if _active(uid):
+        raise RuntimeError("Идёт сбор — пересборка панели недоступна")
+    with config.use_workspace(uid):
+        config.prepare_workspace(uid)
+        if not list(config.DATA_DIR.glob("*.txt")):
+            return {"skipped": True, "reason": "нет собранных чатов"}
+        out = analysis.build_panel(config.DATA_DIR, config.TEMPLATE_FILE, config.PANEL_FILE)
+        portraits = build_portraits.build(use_panel=True)
+        return {"chats": out["chats"], "profiles": portraits["profiles"]}
+
+
+def rebuild_missing_panels():
+    """После рестарта восстановить панели, если задание сборa пропало из памяти."""
+    for uid in storage.list_user_ids():
+        try:
+            with config.use_workspace(uid):
+                config.prepare_workspace(uid)
+                has_data = bool(list(config.DATA_DIR.glob("*.txt")))
+                need = (not config.PANEL_FILE.exists()
+                        or not config.PORTRAITS_FILE.exists())
+            if has_data and need:
+                res = rebuild_workspace(uid)
+                print(f"Панель восстановлена ({uid[:8]}): {res}", flush=True)
+        except Exception as exc:
+            print(f"Не удалось восстановить панель {uid[:8]}: "
+                  f"{type(exc).__name__}: {exc}", flush=True)
+
+
 STATIC = {
     "/design.css": (config.DESIGN_CSS, "text/css; charset=utf-8"),
     "/theme.js": (config.THEME_JS, "application/javascript; charset=utf-8"),
@@ -698,6 +728,14 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         uid = user["id"]
+        if path == "/api/rebuild":
+            try:
+                self._json(rebuild_workspace(uid))
+            except RuntimeError as e:
+                self._json({"error": str(e)}, 409)
+            except Exception as e:
+                self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+            return
         if path == "/api/telegram/qr":
             self._json(tg_auth.start_qr(uid))
             return
@@ -781,6 +819,7 @@ def main():
 
     if config.HOURLY_UPDATE:
         threading.Thread(target=scheduler_loop, daemon=True).start()
+    threading.Thread(target=rebuild_missing_panels, daemon=True).start()
 
     url = f"http://{config.HOST}:{port}/"
     print(f"Synapse: {url}")

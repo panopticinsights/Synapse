@@ -720,9 +720,9 @@ footer{border-top:1px solid var(--line);padding:30px 0 46px;color:#7f8fa8;font-s
         <div class="cta-actions">
           <a class="btn primary lg" href="/register" data-app>Создать аккаунт</a>
         </div>
-        <p class="req">Нужен Telegram-аккаунт с доступом к чату. Доступ к Telegram
-          получается по QR-коду, а данные хранятся на сервере и не доступны
-          другим пользователям.</p>
+        <p class="req">Нужен Telegram-аккаунт с доступом к чату и установленный Telethon.
+          Приложение поднимает локальный сервер на <code>127.0.0.1</code>; доступ к Telegram
+          получается по QR-коду, данные остаются на вашем компьютере.</p>
       </div>
     </div>
   </section>
@@ -737,6 +737,21 @@ footer{border-top:1px solid var(--line);padding:30px 0 46px;color:#7f8fa8;font-s
 </footer>
 
 <script>
+// Если страницу открыли файлом, кнопки ведут на локальный сервер.
+(function () {
+  if (location.protocol === 'file:') {
+    document.querySelectorAll('[data-app]').forEach(function (a) {
+      a.href = 'http://127.0.0.1:8777/app';
+    });
+    document.querySelectorAll('[data-home]').forEach(function (a) {
+      a.href = 'http://127.0.0.1:8777/';
+    });
+    document.querySelectorAll('[data-login]').forEach(function (a) {
+      a.href = 'http://127.0.0.1:8777/login';
+    });
+  }
+})();
+
 // Фильтр аудиторий.
 (function () {
   var chips = Array.prototype.slice.call(document.querySelectorAll('.chip-filter'));

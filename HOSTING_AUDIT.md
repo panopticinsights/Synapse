@@ -136,6 +136,7 @@ flowchart TD
 | POST | `/api/auth/password` | Смена пароля |
 | POST | `/api/telegram/qr`, `/api/telegram/password`, `/api/telegram/logout` | QR-вход в Telegram, 2FA, выход |
 | POST | `/api/collect`, `/api/repeat`, `/api/meta/refresh` | Сбор, дособор, метаданные |
+| POST | `/api/rebuild` | Принудительная пересборка `panel.html` и портретов из собранных файлов |
 
 ---
 
