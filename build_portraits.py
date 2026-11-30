@@ -36,6 +36,7 @@ HEAD = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+ <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <title>Портреты — Synapse</title>
 <script src="theme.js"></script>
 <style>
@@ -246,7 +247,9 @@ def cluster_legend():
 
 
 def cluster_filters():
-    items = [('<input type="checkbox" id="f_none" class="clcheck" data-cluster="" checked>'
+    items = [('<input type="checkbox" id="f_clear" class="clclear">'
+              '<label class="clcheck-lbl" for="f_clear">Очистить</label>'),
+             ('<input type="checkbox" id="f_none" class="clcheck" data-cluster="" checked>'
               '<label class="clcheck-lbl" for="f_none">Без кластера</label>')]
     for t in clusters.CLUSTER_TYPES:
         cid = t["id"]
@@ -669,6 +672,11 @@ TAIL = """  </div>
     cnt.textContent=`Показано ${n} из ${cards.length} профилей (ниже порога скрыты полностью).`;
   }
   document.querySelectorAll('.clcheck,#q').forEach(x=>x.addEventListener('input',apply));
+  const clearBox=document.getElementById('f_clear');
+  if(clearBox) clearBox.addEventListener('change',()=>{
+    document.querySelectorAll('.clcheck').forEach(x=>{x.checked=!clearBox.checked});
+    apply();
+  });
   apply();
   const modal=document.getElementById('profileModal');
   document.addEventListener('click', ev=>{
@@ -709,7 +717,7 @@ def collect(use_panel=False):
             if not chat:
                 continue
             meta = analysis.load_json(path.with_suffix(".meta.json"), {})
-            sources.append((analysis.drop_bot_accounts(chat), path.stem,
+            sources.append((analysis.drop_extreme_profiles(analysis.drop_bot_accounts(chat)), path.stem,
                             meta.get("title") or path.stem))
     for chat, name, title in sources:
         for p in chat.get("people", []):

@@ -66,6 +66,15 @@ html[data-theme="light"] .bg-glow i:nth-child(2){background:#ddd0ff;opacity:.45}
 html[data-theme="light"] .bg-glow i:nth-child(3){background:#ffe3b0;opacity:.28}
 
 /* Общая шапка: логотип, надпись Synapse, меню и переключатель темы. */
+header.top{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);
+  background:rgba(8,11,16,.72);border-bottom:1px solid rgba(36,48,68,.7);
+  width:100%}
+html[data-theme="light"] header.top{background:rgba(244,247,251,.82);
+  border-bottom-color:#d8e2ee}
+header.top>.wrap{display:flex;align-items:center;gap:22px;min-height:66px;width:100%}
+header.top .sitebar{display:flex;align-items:center;gap:22px;flex-wrap:wrap;min-height:66px;width:100%}
+header.top .head-menu{margin-left:6px}
+header.top .theme-btn{margin-left:auto}
 .sitebar{display:flex;align-items:center;gap:22px;flex-wrap:wrap;min-height:66px}
 .sitebar .head-menu{margin-left:6px}
 .sitebar .theme-btn{margin-left:auto}

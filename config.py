@@ -151,6 +151,7 @@ class _WPath:
 DESIGN_CSS = BASE_DIR / "design.css"
 THEME_JS = BASE_DIR / "theme.js"
 LOGO_FILE = BASE_DIR / "logo.png"
+FAVICON_FILE = BASE_DIR / "favicon.ico"
 FONTS_DIR = BASE_DIR / "fonts"
 FONT_FILES = {
     "inter-cyrillic.woff2", "inter-latin.woff2",

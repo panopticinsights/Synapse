@@ -480,6 +480,7 @@ STATIC = {
     "/design.css": (config.DESIGN_CSS, "text/css; charset=utf-8"),
     "/theme.js": (config.THEME_JS, "application/javascript; charset=utf-8"),
     "/logo.png": (config.LOGO_FILE, "image/png"),
+    "/favicon.ico": (config.FAVICON_FILE, "image/x-icon"),
 }
 
 
@@ -657,9 +658,6 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, file.read_bytes(), "font/woff2")
             else:
                 self._send(404, "Not found")
-            return
-        if path == "/favicon.ico":
-            self._send(204, "")
             return
         if path == "/api/admin/download":
             admin_token = os.getenv("ADMIN_TOKEN", "")
