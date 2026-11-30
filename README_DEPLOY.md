@@ -53,6 +53,7 @@ New → **Web Service** → репозиторий → Runtime `Python`, Build `
 | `TG_API_ID`, `TG_API_HASH` | секреты | Ключи Telegram API |
 | `NOTIFY_BOT_TOKEN` | секрет | Токен бота только для уведомлений владельцу |
 | `NOTIFY_CHAT_ID` | секрет | Чат владельца для уведомлений (иначе берётся из getUpdates) |
+| `ADMIN_TOKEN` | секрет | Для служебных `/api/admin/users` и `/api/rebuild` (заголовок `X-Admin-Token`) |
 
 ## Регистрация и Telegram
 
