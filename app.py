@@ -7,6 +7,7 @@
 import argparse
 import csv
 import hmac
+import io
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import threading
 import time
 import uuid
 import webbrowser
+import zipfile
 from datetime import datetime, timedelta
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -658,6 +660,37 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/favicon.ico":
             self._send(204, "")
+            return
+        if path == "/api/admin/download":
+            admin_token = os.getenv("ADMIN_TOKEN", "")
+            supplied = self.headers.get("X-Admin-Token", "")
+            if not admin_token or not hmac.compare_digest(supplied, admin_token):
+                self._json({"error": "forbidden"}, 403)
+                return
+            rel = (parse_qs(url.query).get("path") or [""])[0].strip("/")
+            root = Path(os.getenv("SYNAPSE_DATA_DIR", str(config.BASE_DIR))).resolve()
+            try:
+                target = (root / rel).resolve()
+                target.relative_to(root)
+            except (ValueError, OSError):
+                self._json({"error": "недопустимый путь"}, 403)
+                return
+            if not target.exists():
+                self._json({"error": "не найдено"}, 404)
+                return
+            if target.is_dir():
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for f in sorted(target.rglob("*")):
+                        if f.is_file():
+                            zf.write(f, f.relative_to(target).as_posix())
+                data = buf.getvalue()
+                self._send(200, data, "application/zip",
+                           [("Content-Disposition", 'attachment; filename="synapse_data.zip"')])
+            else:
+                self._send(200, target.read_bytes(), "application/octet-stream",
+                           [("Content-Disposition",
+                             f'attachment; filename="{target.name}"')])
             return
         if path == "/api/admin/users":
             admin_token = os.getenv("ADMIN_TOKEN", "")
