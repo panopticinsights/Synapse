@@ -659,6 +659,23 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/favicon.ico":
             self._send(204, "")
             return
+        if path == "/api/admin/users":
+            admin_token = os.getenv("ADMIN_TOKEN", "")
+            supplied = self.headers.get("X-Admin-Token", "")
+            if not admin_token or not hmac.compare_digest(supplied, admin_token):
+                self._json({"error": "forbidden"}, 403)
+                return
+            out = []
+            for uid in storage.list_user_ids():
+                user = storage.get_user_by_id(uid)
+                with config.use_workspace(uid):
+                    config.prepare_workspace(uid)
+                    files = list(config.DATA_DIR.glob("*.txt"))
+                out.append({"id": uid, "login": user["login"] if user else "?",
+                            "chats": len(files),
+                            "panel": config.workspace_dir(uid, ).joinpath("panel.html").exists()})
+            self._json({"users": out})
+            return
         if path == "/api/auth/me":
             user = self._current_user()
             if user:
