@@ -1918,8 +1918,8 @@ def augment_cached_chat(chat, path):
     return chat
 
 
-def load_chat_cached(path: Path):
-    """Кэш по (mtime, size); в READONLY старый кэш дополняется в памяти."""
+def load_chat_cached(path: Path, use_cached=False):
+    """Кэш по (mtime, size); use_cached — взять готовый анализ без пересчёта."""
     st = path.stat()
     key = f"v{ANALYSIS_VERSION}:{st.st_mtime_ns}:{st.st_size}"
     cp = _cache_file(path)
@@ -1927,9 +1927,10 @@ def load_chat_cached(path: Path):
         try:
             cached = json.loads(cp.read_text(encoding="utf-8"))
             old_key = str(cached.get("key", ""))
-            if cached.get("key") == key:
-                data = augment_cached_chat(cached.get("chat"), path) \
-                    if READONLY else cached.get("chat")
+            if use_cached or cached.get("key") == key:
+                data = cached.get("chat")
+                if data and not data.get("linguistic"):
+                    data = augment_cached_chat(data, path)
                 return attach_telegram_meta(data, path)
             if READONLY and old_key.startswith("v21:"):
                 data = augment_cached_chat(cached.get("chat"), path)
@@ -1946,12 +1947,12 @@ def load_chat_cached(path: Path):
     return attach_telegram_meta(data, path)
 
 
-def build_panel(data_dir, template_path, out_path):
+def build_panel(data_dir, template_path, out_path, use_cached=False):
     files = sorted(Path(data_dir).glob("*.txt"))
     chats, skipped = [], []
     for f in files:
         try:
-            data = load_chat_cached(f)
+            data = load_chat_cached(f, use_cached=use_cached)
         except Exception as e:
             print(f"  {f.name}: ошибка {type(e).__name__}: {e}")
             continue

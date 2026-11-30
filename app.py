@@ -450,7 +450,8 @@ def rebuild_workspace(uid):
         config.prepare_workspace(uid)
         if not list(config.DATA_DIR.glob("*.txt")):
             return {"skipped": True, "reason": "нет собранных чатов"}
-        out = analysis.build_panel(config.DATA_DIR, config.TEMPLATE_FILE, config.PANEL_FILE)
+        out = analysis.build_panel(config.DATA_DIR, config.TEMPLATE_FILE,
+                                   config.PANEL_FILE, use_cached=True)
         portraits = build_portraits.build(use_panel=True)
         return {"chats": out["chats"], "profiles": portraits["profiles"]}
 
