@@ -73,6 +73,15 @@ def _clear_active(uid, jid=None):
             ACTIVE["ids"].pop(uid, None)
 
 
+def _admin_ok(handler):
+    admin_token = os.getenv("ADMIN_TOKEN", "")
+    supplied = handler.headers.get("X-Admin-Token", "")
+    if not admin_token or not hmac.compare_digest(supplied, admin_token):
+        handler._json({"error": "forbidden"}, 403)
+        return False
+    return True
+
+
 def _plural(n, one, few, many):
     a, b = abs(n) % 100, abs(n) % 10
     if 10 < a < 20:
@@ -340,6 +349,60 @@ def start_meta_job(names, mode="meta", user_id=None):
     return _start_thread(meta_worker, (names, mode), mode, names, user_id=user_id)
 
 
+def batch_worker(job_id, chats, mode="initial", user_id=None):
+    """Последовательно собрать несколько чатов и один раз пересобрать панель."""
+    job = JOBS[job_id]
+    job["mode"] = mode
+    job["chat"] = chats
+    total, failed, ok = 0, [], 0
+    try:
+        for chat in chats:
+            job_log(job, f"==> {chat}")
+            try:
+                res = telegram_collect.collect(
+                    chat, config.DAYS_BACK,
+                    lambda m, c=chat: job_log(job, f"{c}: {m}"), mode=mode)
+                total += res.get("count", 0)
+                ok += 1
+                if user_id:
+                    storage.upsert_chat(user_id, res["name"], title=res.get("title"),
+                                        chat_ref=chat, count=res.get("count", 0),
+                                        updated=time.time())
+                job_log(job, f"{chat}: {res.get('count', 0)} сообщений")
+            except Exception as exc:
+                failed.append({"chat": chat, "error": f"{type(exc).__name__}: {exc}"})
+                job_log(job, f"{chat}: ОШИБКА {type(exc).__name__}: {exc}")
+            job["count"] = total
+            job["ok"] = ok
+            job["failed"] = failed
+        job_log(job, "Считаю анализ…")
+        out = analysis.build_panel(config.DATA_DIR, config.TEMPLATE_FILE, config.PANEL_FILE)
+        job["panel_chats"] = out["chats"]
+        try:
+            portraits = build_portraits.build(use_panel=True)
+            job["portraits"] = portraits["profiles"]
+        except Exception as exc:
+            job_log(job, f"Портреты не собраны: {type(exc).__name__}: {exc}")
+        job["state"] = "done"
+        job_log(job, f"Готово: {ok}/{len(chats)} чатов, {total} сообщений")
+    except Exception as exc:
+        job["state"] = "error"
+        job["error"] = f"{type(exc).__name__}: {exc}"
+        job_log(job, job["error"])
+    finally:
+        job["finished"] = time.time()
+        if user_id:
+            try:
+                storage.record_job(job)
+            except Exception:
+                pass
+        _clear_active(uid, job_id)
+
+
+def start_batch_job(chats, mode="initial", user_id=None):
+    return _start_thread(batch_worker, (chats, mode), mode, chats, user_id=user_id)
+
+
 def chat_from_name(name):
     """Найти @handle и файл чата по безопасному имени из панели."""
     safe = telegram_collect.safe_name(name)
@@ -393,52 +456,73 @@ def chats_index():
     return items
 
 
+def _tracking_handles(uid):
+    """Список @handle из файла списка + уже собранных чатов."""
+    handles = []
+    tf = config.BASE_DIR / "russian_chats_to_track.json"
+    try:
+        for c in json.loads(tf.read_text(encoding="utf-8")):
+            h = str(c.get("handle") or "").strip()
+            if h:
+                handles.append(h if h.startswith("@") else "@" + h)
+    except (OSError, ValueError, TypeError):
+        pass
+    with config.use_workspace(uid):
+        for item in chats_index():
+            h = str(item.get("chat") or "").strip()
+            if h:
+                handles.append(h if h.startswith("@") else "@" + h)
+    out, seen = [], set()
+    excluded = _tracked()
+    for h in handles:
+        try:
+            h = telegram_collect.normalize_chat(h) if h else ""
+        except Exception:
+            continue
+        if h and h.lstrip("@") not in seen and h.lstrip("@") not in excluded:
+            seen.add(h.lstrip("@"))
+            out.append(h)
+    return out
+
+
 def hourly_tick(uid):
-    """Ежечасное обновление для одного пользователя."""
+    """Периодический сбор диалогов для одного пользователя."""
     state = {"last": datetime.now().strftime("%d.%m.%Y %H:%M"),
              "last_ts": time.time(), "queue": [], "updated": [], "skipped": [],
              "queued": 0, "error": None}
     SCHED["users"][uid] = state
     config.prepare_workspace(uid)
-    for item in chats_index():
-        if not item["tracked"]:
-            continue
-        reasons = []
-        count = item["participants_count"]
-        if count is None:
-            reasons.append("нет числа участников из Telegram")
-        elif count < config.MIN_PARTICIPANTS:
-            reasons.append(f"меньше {config.MIN_PARTICIPANTS} участников")
-        prof = item["profiles"]
-        if prof is None:
-            reasons.append("нет панели")
-        elif prof == 0:
-            reasons.append("ни один профиль не преодолел порог")
-        if reasons:
-            state["skipped"].append({"name": item["name"], "reason": "; ".join(reasons)})
-        else:
-            state["queue"].append(item["name"])
-    state["queued"] = len(state["queue"])
-    for name in state["queue"]:
-        while _active(uid):
-            time.sleep(5)
-        job_id = start_meta_job([name], "hourly", user_id=uid)
+    handles = _tracking_handles(uid)
+    state["queue"] = handles
+    state["queued"] = len(handles)
+    while _active(uid):
+        time.sleep(5)
+    if handles:
+        job_id = start_batch_job(handles, "repeat", user_id=uid)
         _set_active(uid, job_id)
         while JOBS.get(job_id, {}).get("state") == "running":
-            time.sleep(2)
-        state["updated"].append({"name": name, "job": job_id})
+            time.sleep(5)
+        state["updated"].append({"chats": len(handles), "job": job_id,
+                                 "state": JOBS.get(job_id, {}).get("state"),
+                                 "error": JOBS.get(job_id, {}).get("error")})
     state["queued"] = 0
 
 
 def scheduler_loop():
+    interval_hours = max(1, int(os.getenv("COLLECT_INTERVAL_HOURS", "3")))
     while True:
         now = datetime.now()
-        target = now.replace(minute=1, second=0, microsecond=0)
+        target = now.replace(minute=0, second=0, microsecond=0)
+        # next slot: every interval_hours from midnight
+        hours_ahead = interval_hours - (target.hour % interval_hours)
+        target = target + timedelta(hours=hours_ahead)
         if target <= now:
-            target += timedelta(hours=1)
+            target += timedelta(hours=interval_hours)
         time.sleep(max(1, (target - now).total_seconds()))
         for uid in storage.list_user_ids():
             try:
+                if os.getenv("AUTO_COLLECT", "1") == "0":
+                    continue
                 with config.use_workspace(uid):
                     hourly_tick(uid)
             except Exception as exc:
@@ -667,6 +751,27 @@ class Handler(BaseHTTPRequestHandler):
                 return
             rel = (parse_qs(url.query).get("path") or [""])[0].strip("/")
             root = Path(os.getenv("SYNAPSE_DATA_DIR", str(config.BASE_DIR))).resolve()
+
+            # Спец-режим: только собранные данные чатов (корпуса .txt + meta json).
+            if rel == "__chat_data__":
+                buf = io.BytesIO()
+                n = 0
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for f in sorted(root.glob("workspaces/*/data/*.txt")):
+                        if f.is_file():
+                            zf.write(f, f.relative_to(root).as_posix())
+                            n += 1
+                    for f in sorted(root.glob("workspaces/*/telegram_meta_data/*.json")):
+                        if f.is_file():
+                            zf.write(f, f.relative_to(root).as_posix())
+                            n += 1
+                if n == 0:
+                    self._json({"error": "данные чатов не найдены"}, 404)
+                    return
+                self._send(200, buf.getvalue(), "application/zip",
+                           [("Content-Disposition", 'attachment; filename="chat_data.zip"')])
+                return
+
             try:
                 target = (root / rel).resolve()
                 target.relative_to(root)
@@ -689,6 +794,31 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, target.read_bytes(), "application/octet-stream",
                            [("Content-Disposition",
                              f'attachment; filename="{target.name}"')])
+            return
+        if path in ("/api/admin/telegram", "/api/admin/qr"):
+            if not _admin_ok(self):
+                return
+            uid = (parse_qs(url.query).get("user_id") or [""])[0]
+            if not uid:
+                self._json({"error": "нужен user_id"}, 400)
+                return
+            if path == "/api/admin/telegram":
+                self._json(tg_auth.status(uid))
+            else:
+                action = (parse_qs(url.query).get("action") or ["status"])[0]
+                if action == "start":
+                    self._json(tg_auth.start_qr(uid))
+                elif action == "png":
+                    if not tg_auth.is_authorized(uid):
+                        tg_auth.start_qr(uid)
+                        time.sleep(1.5)
+                    png = tg_auth.qr_png(uid)
+                    if not png:
+                        self._json({"error": "QR недоступен"}, 404)
+                        return
+                    self._send(200, png, "image/png")
+                else:
+                    self._json(tg_auth.status(uid))
             return
         if path == "/api/admin/users":
             admin_token = os.getenv("ADMIN_TOKEN", "")
@@ -803,6 +933,37 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"error": f"{type(e).__name__}: {e}"}, 500)
                 return
 
+        if path in ("/api/admin/collect", "/api/admin/collect/batch"):
+            if not _admin_ok(self):
+                return
+            try:
+                payload = self._read_json()
+            except Exception as exc:
+                self._json({"error": str(exc)}, 400)
+                return
+            uid = payload.get("user_id")
+            if not uid:
+                self._json({"error": "нужен user_id"}, 400)
+                return
+            mode = payload.get("mode") or "initial"
+            if path.endswith("/batch"):
+                chats = payload.get("chats") or []
+            else:
+                chats = [telegram_collect.normalize_chat(payload.get("chat", ""))]
+            chats = [telegram_collect.normalize_chat(str(c)) for c in chats]
+            if not chats:
+                self._json({"error": "нет чатов"}, 400)
+                return
+            if _active(uid):
+                self._json({"error": "Уже идёт сбор другого чата"}, 409)
+                return
+            if len(chats) > 1:
+                job_id = start_batch_job(chats, mode, user_id=uid)
+            else:
+                job_id = start_job(chats[0], mode, user_id=uid)
+            _set_active(uid, job_id)
+            self._json({"id": job_id, "chats": chats, "mode": mode})
+            return
         user = self._require_api_user()
         if not user:
             return

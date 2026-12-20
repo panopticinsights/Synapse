@@ -22,7 +22,11 @@ services:
       - key: ALLOW_REGISTRATION
         value: "1"
       - key: HOURLY_UPDATE
-        value: "0"
+        value: "1"
+      - key: COLLECT_INTERVAL_HOURS
+        value: "3"
+      - key: AUTO_COLLECT
+        value: "1"
       - key: TG_API_ID
         sync: false
       - key: TG_API_HASH
