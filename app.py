@@ -352,6 +352,7 @@ def start_meta_job(names, mode="meta", user_id=None):
 def batch_worker(job_id, chats, mode="initial", user_id=None):
     """Последовательно собрать несколько чатов и один раз пересобрать панель."""
     job = JOBS[job_id]
+    uid = job.get("user_id") or user_id
     job["mode"] = mode
     job["chat"] = chats
     total, failed, ok = 0, [], 0
@@ -837,6 +838,16 @@ class Handler(BaseHTTPRequestHandler):
                             "panel": config.workspace_dir(uid, ).joinpath("panel.html").exists()})
             self._json({"users": out})
             return
+        if path == "/api/admin/status":
+            if not _admin_ok(self):
+                return
+            job_id = (parse_qs(url.query).get("id") or [""])[0]
+            job = JOBS.get(job_id)
+            if not job:
+                self._json({"error": "job not found"}, 404)
+            else:
+                self._json(job)
+            return
         if path == "/api/auth/me":
             user = self._current_user()
             if user:
@@ -932,6 +943,23 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     self._json({"error": f"{type(e).__name__}: {e}"}, 500)
                 return
+
+        if path == "/api/admin/telegram/password":
+            if not _admin_ok(self):
+                return
+            try:
+                payload = self._read_json()
+            except Exception as exc:
+                self._json({"error": str(exc)}, 400)
+                return
+            uid = payload.get("user_id")
+            password = payload.get("password")
+            if not uid or password is None:
+                self._json({"error": "нужны user_id и password"}, 400)
+                return
+            ok = tg_auth.submit_password(uid, str(password))
+            self._json({"ok": ok, "state": tg_auth.status(uid)})
+            return
 
         if path in ("/api/admin/collect", "/api/admin/collect/batch"):
             if not _admin_ok(self):
