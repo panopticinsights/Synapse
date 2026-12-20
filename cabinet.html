@@ -79,16 +79,20 @@ html[data-theme="light"] button.ghost{background:transparent;color:var(--bad)}
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"><i></i><i></i></div>
-<header class="top"><div class="wrap nav">
-  <a class="logo" href="/"><img src="logo.png" alt=""><span>Synapse</span></a>
-  <nav>
-    <a href="/">Главная</a>
-    <a href="/app">Приложение</a>
-    <a href="/panel">Панель</a>
-    <a href="/portraits">Портреты</a>
-    <a href="/cabinet" class="on">Кабинет</a>
-  </nav>
-  <button class="theme-btn" id="themeBtn" type="button" aria-label="Переключить тему"></button>
+<header class="top"><div class="wrap">
+  <div class="sitebar">
+    <a class="brand" href="/" aria-label="Synapse — на главную">
+      <img class="brand-logo" src="logo.png" alt="" aria-hidden="true">
+      <span class="brand-name">Synapse</span>
+    </a>
+    <nav class="head-menu">
+      <a href="/">Главная</a>
+      <a href="/app">Приложение</a>
+      <a href="/portraits">Портреты</a>
+      <a href="/cabinet" aria-current="page">Кабинет</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Переключить тему"></button>
+  </div>
 </div></header>
 <div class="wrap">
   <h1>Личный кабинет</h1>
